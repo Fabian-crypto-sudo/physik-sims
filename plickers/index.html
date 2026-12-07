@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Plickers">
+  <title>Offline-Plickers — Datenschutzfreundliches Karten-Polling</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22">
+            <rect x="2" y="2" width="20" height="20" rx="4" fill="#ffffff"/>
+            <rect x="5" y="5" width="14" height="14" fill="#0f172a"/>
+            <rect x="7.5" y="7.5" width="3" height="3" fill="#ffffff"/>
+            <rect x="13.5" y="7.5" width="3" height="3" fill="#ffffff"/>
+            <rect x="10.5" y="10.5" width="3" height="3" fill="#22c55e"/>
+            <rect x="7.5" y="13.5" width="3" height="3" fill="#ffffff"/>
+            <rect x="13.5" y="13.5" width="3" height="3" fill="#ffffff"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">Offline-Plickers</h1>
+          <div class="brand-meta">
+            <span id="question-badge" class="pill pill-accent">Frage 1</span>
+            <span id="offline-badge" class="pill pill-muted">Nur lokal im RAM</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="Werkzeuge">
+        <button type="button" id="sound-toggle-btn" class="btn btn-ghost" aria-pressed="true" title="Scan-Ton umschalten">
+          <span class="btn-icon" aria-hidden="true">🔊</span>
+          <span class="btn-label">Ton: An</span>
+        </button>
+        <button type="button" id="open-print-btn" class="btn btn-ghost">
+          <span class="btn-icon" aria-hidden="true">🖨️</span>
+          <span class="btn-label">Karten drucken</span>
+        </button>
+        <button type="button" id="open-demo-btn" class="btn btn-ghost">
+          <span class="btn-icon" aria-hidden="true">🧪</span>
+          <span class="btn-label">Demo / Test</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Protocol / Camera Security Banner (shown if file:// or insecure context) -->
+    <div id="protocol-banner" class="alert-banner" hidden role="alert">
+      <div class="alert-text">
+        <strong>Kamera unter <code>file://</code> gesperrt:</strong>
+        iPadOS Safari erlaubt den Kamerazugriff ausschließlich über <strong>HTTPS</strong> (z. B. GitHub Pages) oder <code>localhost</code>.
+        <em>Karten drucken</em> und <em>Demo / Selbsttest</em> funktionieren auch lokal ohne Server.
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Camera / Live Stage -->
+      <section class="stage-pane" aria-label="Kamera-Scanner">
+        <div id="stage-container" class="stage-container">
+          <video id="camera-video" playsinline muted autoplay></video>
+          <canvas id="demo-canvas" hidden></canvas>
+          <canvas id="overlay-canvas"></canvas>
+
+          <div class="stage-hud-top">
+            <div id="scan-counter-pill" class="hud-pill">
+              <span class="hud-dot" id="live-dot" aria-hidden="true"></span>
+              <span id="scan-counter-text">Erkannt: <strong>0</strong> Karten</span>
+            </div>
+            <div id="demo-controls-bar" class="demo-hud-bar" hidden>
+              <span class="hud-badge">DEMO</span>
+              <button type="button" id="demo-rotate-btn" class="btn btn-small btn-secondary">Karten drehen</button>
+              <button type="button" id="demo-shuffle-btn" class="btn btn-small btn-secondary">Neue Szene</button>
+              <button type="button" id="demo-stop-btn" class="btn btn-small btn-ghost">Beenden</button>
+            </div>
+          </div>
+
+          <div id="camera-prompt" class="camera-prompt">
+            <div class="prompt-card">
+              <h2>Bereit zum Scannen</h2>
+              <p>
+                Halten Sie die Rückkamera Richtung Klasse. Erkannte Karten (<code>#1–#32</code>)
+                werden direkt im Arbeitsspeicher ausgewertet – ohne Speicherung von Bildern oder Namen.
+              </p>
+              <div class="prompt-actions">
+                <button type="button" id="start-camera-btn" class="btn btn-primary btn-lg">
+                  Kamera starten
+                </button>
+                <button type="button" id="start-demo-inline-btn" class="btn btn-ghost">
+                  Ohne Kamera testen (Demo)
+                </button>
+              </div>
+              <p id="camera-error-msg" class="error-text" hidden></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Control Deck -->
+      <aside class="control-pane" aria-label="Kartenstatus und Steuerung">
+        <div class="deck-header">
+          <div>
+            <h2 class="deck-title">Karten 1–32</h2>
+            <p class="deck-subtitle" id="deck-subtitle">Leuchtet grün, sobald stabil erfasst</p>
+          </div>
+          <span id="deck-count" class="deck-count">0 / 32</span>
+        </div>
+
+        <div id="card-grid" class="card-grid" aria-label="Status der Karten 1 bis 32"></div>
+
+        <div class="primary-actions">
+          <button type="button" id="eval-btn" class="btn btn-primary btn-lg">
+            Auswertung
+          </button>
+          <button type="button" id="next-question-btn" class="btn btn-secondary btn-lg">
+            Nächste Frage / Reset
+          </button>
+        </div>
+
+        <section id="session-history-box" class="session-box" hidden aria-label="Anonyme Sitzungsliste">
+          <div class="session-header">
+            <span>Sitzung (nur RAM)</span>
+            <span class="session-hint">Antippen für Diagramm</span>
+          </div>
+          <div id="session-list" class="session-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Evaluation Dialog -->
+  <dialog id="eval-dialog" class="modal modal-wide" aria-labelledby="eval-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="eval-title">Auswertung — Frage 1</h2>
+          <p id="eval-subtitle" class="modal-subtitle">0 Antworten erfasst</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only" data-close-dialog="eval-dialog" aria-label="Schließen">✕</button>
+      </div>
+
+      <div id="hit-rate-banner" class="hit-rate-banner" hidden></div>
+
+      <div id="chart-container" class="chart-grid" role="group" aria-label="Antwortverteilung A bis D">
+        <!-- Populated by app.js -->
+      </div>
+
+      <div class="correct-picker">
+        <span class="picker-label">Richtige Antwort markieren (optional):</span>
+        <div class="picker-buttons" role="group" aria-label="Richtige Antwort wählen">
+          <button type="button" class="pick-btn" data-answer="A">A</button>
+          <button type="button" class="pick-btn" data-answer="B">B</button>
+          <button type="button" class="pick-btn" data-answer="C">C</button>
+          <button type="button" class="pick-btn" data-answer="D">D</button>
+          <button type="button" class="pick-btn pick-clear" data-answer="">Keine</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="eval-continue-btn" class="btn btn-ghost">Weiter scannen</button>
+        <button type="button" id="eval-next-btn" class="btn btn-primary">Speichern &amp; Nächste Frage</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Print Generator Dialog -->
+  <dialog id="print-dialog" class="modal modal-wide" aria-labelledby="print-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="print-title">Karten drucken (A4 → je 2× A5 quer)</h2>
+          <p class="modal-subtitle">Anonyme 4×4-ArUco-Karten für 6–8 m Lesereichweite</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only" data-close-dialog="print-dialog" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="print-toolbar">
+        <label class="field-group">
+          <span>Kartenauswahl</span>
+          <select id="print-range-select" class="select-input">
+            <option value="all">Alle Karten #1–#32 (16 A4-Seiten)</option>
+            <option value="1-16">Karten #1–#16 (8 A4-Seiten)</option>
+            <option value="17-32">Karten #17–#32 (8 A4-Seiten)</option>
+          </select>
+        </label>
+        <p id="print-summary" class="print-summary">32 Karten auf 16 A4-Seiten</p>
+      </div>
+
+      <div class="print-preview-wrap">
+        <div id="print-preview-card" class="print-preview-card"></div>
+        <div class="print-tips">
+          <h3>Praxistipps fürs Klassenzimmer</h3>
+          <ul>
+            <li><strong>Mattes Papier (120–160 g/m²):</strong> Vermeidet Spiegelungen bei Deckenlicht; nicht glänzend laminieren.</li>
+            <li><strong>Saubere Schnittkante:</strong> Zwei A5-Karten pro A4-Blatt entlang der gestrichelten Linie schneiden.</li>
+            <li><strong>Bedienung für SuS:</strong> Gewünschten Buchstaben (<strong>A</strong>, <strong>B</strong>, <strong>C</strong> oder <strong>D</strong>) einfach nach oben halten.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="print-dialog">Abbrechen</button>
+        <button type="button" id="trigger-print-btn" class="btn btn-primary">Drucken / Als PDF sichern</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Demo & Self-Test Dialog -->
+  <dialog id="demo-dialog" class="modal" aria-labelledby="demo-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="demo-title">Demo &amp; Erkennungs-Selbsttest</h2>
+          <p class="modal-subtitle">Verifiziert alle 32 IDs, A/B/C/D-Drehungen &amp; Perspektive</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only" data-close-dialog="demo-dialog" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="demo-actions-box">
+        <button type="button" id="launch-demo-btn" class="btn btn-primary">
+          Live-Demo im Scanner starten (8 Karten)
+        </button>
+        <button type="button" id="run-selftest-btn" class="btn btn-secondary">
+          Automatischen Selbsttest ausführen
+        </button>
+      </div>
+
+      <div id="selftest-results" class="selftest-results" aria-live="polite">
+        <p class="muted-note">Tippen Sie auf „Selbsttest ausführen“, um die Erkennungspipeline synthetisch zu prüfen.</p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="demo-dialog">Schließen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Hidden on screen; sole visible container during @media print -->
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
