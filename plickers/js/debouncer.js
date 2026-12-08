@@ -107,25 +107,137 @@ export class ScanDebouncer {
 }
 
 /**
- * Strictly RAM-only anonymous session history (never persisted to disk/cookies/storage).
+ * Strictly RAM-only anonymous session & question planner (never persisted to disk/cookies/storage).
  */
 export class SessionHistory {
   constructor() {
-    this._items = [];
-    this._nextNumber = 1;
+    this.resetSession();
+  }
+
+  _normalizeTitle(title) {
+    return typeof title === 'string' ? title.trim().slice(0, 60) : '';
+  }
+
+  _normalizeAnswer(ans) {
+    return ANSWERS.includes(ans) ? ans : null;
+  }
+
+  _recomputeResult(q) {
+    if (!q.result) return;
+    const total = q.result.total;
+    const correct = q.correctAnswer;
+    const hitCount = correct ? q.result.counts[correct] || 0 : null;
+    const hitPercent =
+      hitCount !== null && total > 0 ? Math.round((hitCount / total) * 100) : null;
+    q.result.title = q.title;
+    q.result.number = q.number;
+    q.result.correctAnswer = correct;
+    q.result.hitCount = hitCount;
+    q.result.hitPercent = hitPercent;
+  }
+
+  getCurrentIndex() {
+    return this._currentIndex;
+  }
+
+  getCurrentQuestion() {
+    return this._questions[this._currentIndex];
   }
 
   getCurrentNumber() {
-    return this._nextNumber;
+    return this.getCurrentQuestion().number;
+  }
+
+  getQuestions() {
+    return this._questions.map((q) => ({
+      ...q,
+      result: q.result ? { ...q.result, counts: { ...q.result.counts } } : null,
+    }));
   }
 
   getAll() {
-    return this._items.slice();
+    const out = [];
+    for (let i = 0; i < this._questions.length; i++) {
+      const q = this._questions[i];
+      if (q.result) {
+        out.push({
+          ...q.result,
+          counts: { ...q.result.counts },
+          questionIndex: i,
+        });
+      }
+    }
+    return out;
   }
 
-  record({ total, counts, correctAnswer = null }) {
+  addQuestion({ title = '', correctAnswer = null } = {}) {
+    const nextNum =
+      this._questions.length > 0
+        ? this._questions[this._questions.length - 1].number + 1
+        : 1;
+    const q = {
+      number: nextNum,
+      title: this._normalizeTitle(title),
+      correctAnswer: this._normalizeAnswer(correctAnswer),
+      result: null,
+    };
+    this._questions.push(q);
+    return q;
+  }
+
+  ensureQuestionCount(targetCount) {
+    const count = Math.max(1, Math.min(30, targetCount | 0));
+    while (this._questions.length < count) {
+      this.addQuestion();
+    }
+    return this.getQuestions();
+  }
+
+  updateQuestion(index, { title, correctAnswer } = {}) {
+    const q = this._questions[index];
+    if (!q) return null;
+    if (title !== undefined) {
+      q.title = this._normalizeTitle(title);
+    }
+    if (correctAnswer !== undefined) {
+      q.correctAnswer = this._normalizeAnswer(correctAnswer);
+    }
+    this._recomputeResult(q);
+    return q;
+  }
+
+  selectQuestion(index) {
+    if (index < 0 || index >= this._questions.length) return null;
+    this._currentIndex = index;
+    return this.getCurrentQuestion();
+  }
+
+  removeQuestion(index) {
+    if (index < 0 || index >= this._questions.length) return;
+    if (this._questions.length <= 1) {
+      this.resetSession();
+      return;
+    }
+    this._questions.splice(index, 1);
+    for (let i = 0; i < this._questions.length; i++) {
+      const q = this._questions[i];
+      q.number = i + 1;
+      this._recomputeResult(q);
+    }
+    if (index < this._currentIndex) {
+      this._currentIndex -= 1;
+    } else if (this._currentIndex >= this._questions.length) {
+      this._currentIndex = this._questions.length - 1;
+    }
+  }
+
+  record({ total, counts, correctAnswer } = {}) {
     if (!total || total <= 0) {
       return null;
+    }
+    const q = this.getCurrentQuestion();
+    if (correctAnswer !== undefined) {
+      q.correctAnswer = this._normalizeAnswer(correctAnswer);
     }
     const safeCounts = {
       A: counts.A || 0,
@@ -133,24 +245,53 @@ export class SessionHistory {
       C: counts.C || 0,
       D: counts.D || 0,
     };
-    const hitCount = correctAnswer ? safeCounts[correctAnswer] || 0 : null;
-    const hitPercent =
-      hitCount !== null && total > 0 ? Math.round((hitCount / total) * 100) : null;
-
-    const entry = {
-      number: this._nextNumber,
+    q.result = {
+      number: q.number,
+      title: q.title,
       total,
       counts: safeCounts,
-      correctAnswer,
-      hitCount,
-      hitPercent,
+      correctAnswer: q.correctAnswer,
+      hitCount: null,
+      hitPercent: null,
     };
-    this._items.push(entry);
-    this._nextNumber += 1;
-    return entry;
+    this._recomputeResult(q);
+    const recorded = { ...q.result, counts: { ...q.result.counts } };
+    this.advanceWithoutSaving();
+    return recorded;
   }
 
   advanceWithoutSaving() {
-    this._nextNumber += 1;
+    if (this._currentIndex < this._questions.length - 1) {
+      this._currentIndex += 1;
+    } else {
+      this.addQuestion();
+      this._currentIndex = this._questions.length - 1;
+    }
+  }
+
+  clearResult(index) {
+    const q = this._questions[index];
+    if (!q) return false;
+    q.result = null;
+    return true;
+  }
+
+  clearAllResults() {
+    for (let i = 0; i < this._questions.length; i++) {
+      this._questions[i].result = null;
+    }
+    this._currentIndex = 0;
+  }
+
+  resetSession() {
+    this._questions = [
+      {
+        number: 1,
+        title: '',
+        correctAnswer: null,
+        result: null,
+      },
+    ];
+    this._currentIndex = 0;
   }
 }

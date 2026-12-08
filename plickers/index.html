@@ -33,13 +33,17 @@
         <div>
           <h1 class="brand-title">Offline-Plickers</h1>
           <div class="brand-meta">
-            <span id="question-badge" class="pill pill-accent">Frage 1</span>
+            <button type="button" id="question-badge" class="pill pill-accent pill-btn" title="Fragen &amp; Lösungen dieser Sitzung verwalten">Frage 1</button>
             <span id="offline-badge" class="pill pill-muted">Nur lokal im RAM</span>
           </div>
         </div>
       </div>
 
       <nav class="top-actions" aria-label="Werkzeuge">
+        <button type="button" id="open-session-btn" class="btn btn-ghost" title="Fragen &amp; Lösungen vorbereiten">
+          <span class="btn-icon" aria-hidden="true">📋</span>
+          <span class="btn-label">Fragen</span>
+        </button>
         <button type="button" id="sound-toggle-btn" class="btn btn-ghost" aria-pressed="true" title="Scan-Ton umschalten">
           <span class="btn-icon" aria-hidden="true">🔊</span>
           <span class="btn-label">Ton: An</span>
@@ -77,6 +81,9 @@
             <div id="scan-counter-pill" class="hud-pill">
               <span class="hud-dot" id="live-dot" aria-hidden="true"></span>
               <span id="scan-counter-text">Erkannt: <strong>0</strong> Karten</span>
+            </div>
+            <div id="camera-controls-bar" class="demo-hud-bar camera-hud-bar" hidden>
+              <button type="button" id="camera-stop-btn" class="btn btn-small btn-ghost">Kamera pausieren</button>
             </div>
             <div id="demo-controls-bar" class="demo-hud-bar" hidden>
               <span class="hud-badge">DEMO</span>
@@ -130,8 +137,11 @@
 
         <section id="session-history-box" class="session-box" hidden aria-label="Anonyme Sitzungsliste">
           <div class="session-header">
-            <span>Sitzung (nur RAM)</span>
-            <span class="session-hint">Antippen für Diagramm</span>
+            <div class="session-header-info">
+              <span>Sitzung (nur RAM)</span>
+              <span class="session-hint">Antippen für Diagramm</span>
+            </div>
+            <button type="button" id="clear-results-btn" class="btn btn-small btn-danger-ghost">Ergebnisse löschen</button>
           </div>
           <div id="session-list" class="session-list"></div>
         </section>
@@ -167,9 +177,12 @@
         </div>
       </div>
 
-      <div class="modal-footer">
-        <button type="button" id="eval-continue-btn" class="btn btn-ghost">Weiter scannen</button>
-        <button type="button" id="eval-next-btn" class="btn btn-primary">Speichern &amp; Nächste Frage</button>
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="eval-delete-btn" class="btn btn-danger-ghost">Ergebnis löschen</button>
+        <div class="modal-footer-actions">
+          <button type="button" id="eval-continue-btn" class="btn btn-ghost">Weiter scannen</button>
+          <button type="button" id="eval-next-btn" class="btn btn-primary">Speichern &amp; Nächste Frage</button>
+        </div>
       </div>
     </div>
   </dialog>
@@ -242,6 +255,33 @@
 
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close-dialog="demo-dialog">Schließen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Session & Question Planner Dialog -->
+  <dialog id="session-dialog" class="modal modal-wide" aria-labelledby="session-dialog-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="session-dialog-title">Fragen dieser Sitzung (nur RAM)</h2>
+          <p class="modal-subtitle">Optional Titel &amp; richtige Antwort vorab festlegen — nach Sitzungsende restlos gelöscht.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon-only" data-close-dialog="session-dialog" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="session-toolbar">
+        <div class="session-toolbar-left">
+          <button type="button" id="add-question-btn" class="btn btn-secondary">+ Frage</button>
+          <button type="button" id="fill-five-btn" class="btn btn-secondary">Auf 5 Fragen füllen</button>
+        </div>
+        <button type="button" id="session-reset-all-btn" class="btn btn-danger-ghost">Alles zurücksetzen</button>
+      </div>
+
+      <div id="session-questions-list" class="session-questions-list"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="session-dialog">Fertig</button>
       </div>
     </div>
   </dialog>

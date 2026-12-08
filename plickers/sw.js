@@ -1,4 +1,4 @@
-const CACHE_NAME = 'offline-plickers-v1';
+const CACHE_NAME = 'offline-plickers-v2';
 
 const PRECACHE_URLS = [
   './',

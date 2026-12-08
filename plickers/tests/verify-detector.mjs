@@ -158,12 +158,48 @@ const detector = new ArucoDetector();
   deb.update([], 1500);
   assert.equal(deb.getCardState(3).streak, 0);
 
-  // SessionHistory
+  // SessionHistory (planning 1-5, titles, preset answers, clearResult, clearAllResults, resetSession)
   const hist = new SessionHistory();
   const entry = hist.record({ total: 20, counts: { A: 3, B: 15, C: 2, D: 0 }, correctAnswer: 'B' });
   assert.equal(entry.hitCount, 15);
   assert.equal(entry.hitPercent, 75);
   assert.equal(hist.getCurrentNumber(), 2);
+
+  hist.resetSession();
+  hist.ensureQuestionCount(5);
+  assert.equal(hist.getQuestions().length, 5);
+  hist.updateQuestion(0, { title: 'Metalle', correctAnswer: 'A' });
+  hist.updateQuestion(1, { title: 'Pole', correctAnswer: 'C' });
+
+  const r1 = hist.record({ total: 10, counts: { A: 8, B: 1, C: 1, D: 0 } });
+  assert.equal(r1.title, 'Metalle');
+  assert.equal(r1.correctAnswer, 'A');
+  assert.equal(r1.hitPercent, 80);
+  assert.equal(hist.getCurrentIndex(), 1);
+  assert.equal(hist.getCurrentQuestion().title, 'Pole');
+
+  const r2 = hist.record({ total: 10, counts: { A: 2, B: 2, C: 6, D: 0 } });
+  assert.equal(r2.hitPercent, 60);
+  assert.equal(hist.getAll().length, 2);
+
+  assert.equal(hist.clearResult(0), true);
+  assert.equal(hist.getAll().length, 1);
+
+  hist.clearAllResults();
+  assert.equal(hist.getAll().length, 0);
+  assert.equal(hist.getCurrentIndex(), 0);
+  assert.equal(hist.getQuestions()[0].title, 'Metalle');
+  assert.equal(hist.getQuestions()[1].correctAnswer, 'C');
+
+  hist.removeQuestion(0);
+  assert.equal(hist.getQuestions().length, 4);
+  assert.equal(hist.getQuestions()[0].number, 1);
+  assert.equal(hist.getQuestions()[0].title, 'Pole');
+
+  hist.resetSession();
+  assert.equal(hist.getQuestions().length, 1);
+  assert.equal(hist.getQuestions()[0].title, '');
+  assert.equal(hist.getQuestions()[0].correctAnswer, null);
 
   // Print helper checks
   assert.equal(resolvePrintIds('all').length, 32);

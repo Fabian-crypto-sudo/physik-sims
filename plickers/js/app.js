@@ -12,6 +12,7 @@ const sessionHistory = new SessionHistory();
 const protocolBanner = document.getElementById('protocol-banner');
 const questionBadge = document.getElementById('question-badge');
 const offlineBadge = document.getElementById('offline-badge');
+const openSessionBtn = document.getElementById('open-session-btn');
 const soundToggleBtn = document.getElementById('sound-toggle-btn');
 const openPrintBtn = document.getElementById('open-print-btn');
 const openDemoBtn = document.getElementById('open-demo-btn');
@@ -28,6 +29,8 @@ const cameraErrorMsg = document.getElementById('camera-error-msg');
 const liveDot = document.getElementById('live-dot');
 const scanCounterText = document.getElementById('scan-counter-text');
 
+const cameraControlsBar = document.getElementById('camera-controls-bar');
+const cameraStopBtn = document.getElementById('camera-stop-btn');
 const demoControlsBar = document.getElementById('demo-controls-bar');
 const demoRotateBtn = document.getElementById('demo-rotate-btn');
 const demoShuffleBtn = document.getElementById('demo-shuffle-btn');
@@ -39,14 +42,22 @@ const evalBtn = document.getElementById('eval-btn');
 const nextQuestionBtn = document.getElementById('next-question-btn');
 const sessionHistoryBox = document.getElementById('session-history-box');
 const sessionList = document.getElementById('session-list');
+const clearResultsBtn = document.getElementById('clear-results-btn');
 
 const evalDialog = document.getElementById('eval-dialog');
 const evalTitle = document.getElementById('eval-title');
 const evalSubtitle = document.getElementById('eval-subtitle');
 const hitRateBanner = document.getElementById('hit-rate-banner');
 const chartContainer = document.getElementById('chart-container');
+const evalDeleteBtn = document.getElementById('eval-delete-btn');
 const evalContinueBtn = document.getElementById('eval-continue-btn');
 const evalNextBtn = document.getElementById('eval-next-btn');
+
+const sessionDialog = document.getElementById('session-dialog');
+const addQuestionBtn = document.getElementById('add-question-btn');
+const fillFiveBtn = document.getElementById('fill-five-btn');
+const sessionResetAllBtn = document.getElementById('session-reset-all-btn');
+const sessionQuestionsList = document.getElementById('session-questions-list');
 
 const printDialog = document.getElementById('print-dialog');
 const printRangeSelect = document.getElementById('print-range-select');
@@ -82,6 +93,51 @@ let lastDemoProcessMs = 0;
 // Evaluation modal state
 let evalCorrectAnswer = null;
 let evalViewedHistoryEntry = null;
+
+// 2-tap safety confirm timers
+const confirmTimers = new WeakMap();
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function formatQuestionLabel(q) {
+  return q.title ? `F${q.number}: ${q.title}` : `Frage ${q.number}`;
+}
+
+function updateQuestionBadge() {
+  const q = sessionHistory.getCurrentQuestion();
+  questionBadge.textContent = formatQuestionLabel(q);
+}
+
+function disarmTwoTap(btn, defaultLabel) {
+  const prev = confirmTimers.get(btn);
+  if (prev) {
+    clearTimeout(prev);
+    confirmTimers.delete(btn);
+  }
+  btn.classList.remove('is-confirming');
+  btn.textContent = defaultLabel;
+}
+
+function handleTwoTap(btn, defaultLabel, confirmLabel, onConfirm) {
+  if (btn.classList.contains('is-confirming')) {
+    disarmTwoTap(btn, defaultLabel);
+    onConfirm();
+    return;
+  }
+  btn.classList.add('is-confirming');
+  btn.textContent = confirmLabel;
+  const tid = setTimeout(() => {
+    disarmTwoTap(btn, defaultLabel);
+  }, 4000);
+  confirmTimers.set(btn, tid);
+}
 
 // --- Protocol & Offline SW Setup ---
 function checkProtocolSafety() {
@@ -160,6 +216,8 @@ function refreshScanUi(events = []) {
 
   scanCounterText.innerHTML = `Erkannt: <strong>${stats.total}</strong> Karten`;
   deckCount.textContent = `${stats.total} / ${MARKER_COUNT}`;
+  startCameraBtn.textContent =
+    stats.total > 0 ? `Weiter scannen (${stats.total} erfasst)` : 'Kamera starten';
 
   for (let id = 1; id <= MARKER_COUNT; id++) {
     const el = tileElements[id - 1];
@@ -282,6 +340,7 @@ function stopActiveSource() {
   }
   videoEl.srcObject = null;
   demoCanvas.hidden = true;
+  cameraControlsBar.hidden = true;
   demoControlsBar.hidden = true;
   liveDot.classList.remove('active');
   lastDetections = [];
@@ -314,6 +373,7 @@ async function startCamera() {
     videoEl.srcObject = mediaStream;
     await videoEl.play();
     cameraPrompt.hidden = true;
+    cameraControlsBar.hidden = false;
     liveDot.classList.add('active');
     mode = 'camera';
     scanningLoopId = requestAnimationFrame(cameraTick);
@@ -405,11 +465,13 @@ function renderDemoFrame() {
   demoState.gray = scene.gray;
 }
 
-function startDemoMode() {
+function startDemoMode({ resetExisting = true } = {}) {
   unlockAudio();
   stopActiveSource();
-  debouncer.reset();
-  refreshScanUi();
+  if (resetExisting) {
+    debouncer.reset();
+    refreshScanUi();
+  }
 
   demoSeed += 7;
   demoState = { cards: buildDemoCards(demoSeed), gray: null };
@@ -448,12 +510,14 @@ function demoTick(ts) {
 
 // --- Evaluation Chart & Session History ---
 function renderEvalChart() {
+  const currentQ = sessionHistory.getCurrentQuestion();
   const source = evalViewedHistoryEntry || {
-    number: sessionHistory.getCurrentNumber(),
+    number: currentQ.number,
+    title: currentQ.title,
     ...debouncer.getStats(),
   };
 
-  evalTitle.textContent = `Auswertung — Frage ${source.number}`;
+  evalTitle.textContent = `Auswertung — ${formatQuestionLabel(source)}`;
   evalSubtitle.textContent = `${source.total} ${source.total === 1 ? 'Antwort' : 'Antworten'} erfasst`;
 
   const activeCorrect = evalViewedHistoryEntry
@@ -490,20 +554,30 @@ function renderEvalChart() {
   }
 
   evalNextBtn.hidden = Boolean(evalViewedHistoryEntry);
+  evalDeleteBtn.hidden = !evalViewedHistoryEntry && source.total === 0;
+  disarmTwoTap(evalDeleteBtn, 'Ergebnis löschen');
 }
 
 function setEvalCorrectAnswer(ans) {
   const next = ans || null;
   if (evalViewedHistoryEntry) {
-    evalViewedHistoryEntry.correctAnswer = next;
-    evalViewedHistoryEntry.hitCount = next ? evalViewedHistoryEntry.counts[next] || 0 : null;
-    evalViewedHistoryEntry.hitPercent =
-      evalViewedHistoryEntry.hitCount !== null && evalViewedHistoryEntry.total > 0
-        ? Math.round((evalViewedHistoryEntry.hitCount / evalViewedHistoryEntry.total) * 100)
-        : null;
+    const nextVal = evalViewedHistoryEntry.correctAnswer === next ? null : next;
+    sessionHistory.updateQuestion(evalViewedHistoryEntry.questionIndex, {
+      correctAnswer: nextVal,
+    });
+    const updated = sessionHistory.getQuestions()[evalViewedHistoryEntry.questionIndex];
+    evalViewedHistoryEntry = updated && updated.result
+      ? { ...updated.result, questionIndex: evalViewedHistoryEntry.questionIndex }
+      : null;
     renderSessionHistory();
   } else {
     evalCorrectAnswer = evalCorrectAnswer === next ? null : next;
+    sessionHistory.updateQuestion(sessionHistory.getCurrentIndex(), {
+      correctAnswer: evalCorrectAnswer,
+    });
+  }
+  if (sessionDialog.open) {
+    renderSessionQuestions();
   }
   renderEvalChart();
 }
@@ -511,10 +585,63 @@ function setEvalCorrectAnswer(ans) {
 function renderSessionHistory() {
   const items = sessionHistory.getAll();
   sessionHistoryBox.hidden = items.length === 0;
+  if (items.length === 0) {
+    disarmTwoTap(clearResultsBtn, 'Ergebnisse löschen');
+  }
   sessionList.innerHTML = items
-    .map((item, idx) => {
+    .map((item) => {
       const quote = item.hitPercent !== null ? ` · ${item.hitPercent}%` : '';
-      return `<button type="button" class="session-chip" data-history-index="${idx}">F${item.number}: ${item.total}×${quote}</button>`;
+      const shortTitle = item.title ? ` ${escapeHtml(item.title.slice(0, 14))}` : '';
+      return `<button type="button" class="session-chip" data-history-index="${item.questionIndex}">F${item.number}${shortTitle}: ${item.total}×${quote}</button>`;
+    })
+    .join('');
+}
+
+function renderSessionQuestions() {
+  const questions = sessionHistory.getQuestions();
+  const currentIdx = sessionHistory.getCurrentIndex();
+
+  sessionQuestionsList.innerHTML = questions
+    .map((q, idx) => {
+      const isCurrent = idx === currentIdx;
+      const statusBadge = isCurrent
+        ? '<span class="pill pill-accent question-num-pill">Aktiv</span>'
+        : q.result
+          ? `<span class="pill pill-offline question-num-pill">✓ ${q.result.total}×</span>`
+          : `<span class="pill pill-muted question-num-pill">#${q.number}</span>`;
+
+      const ansButtons = ['', ...ANSWERS]
+        .map((ans) => {
+          const active = (q.correctAnswer || '') === ans;
+          const label = ans || '–';
+          return `<button type="button" class="q-ans-btn ${active ? 'is-active' : ''}" data-q-index="${idx}" data-q-ans="${ans}" title="Richtige Antwort: ${ans || 'Keine'}">${label}</button>`;
+        })
+        .join('');
+
+      const onlyEmptyDefault =
+        questions.length === 1 && !q.title && !q.correctAnswer && !q.result;
+
+      return `
+        <div class="question-row ${isCurrent ? 'is-active' : ''}">
+          ${statusBadge}
+          <input
+            type="text"
+            class="question-title-input"
+            data-q-index="${idx}"
+            value="${escapeHtml(q.title)}"
+            maxlength="60"
+            placeholder="Frage ${q.number}: Titel (optional)"
+            aria-label="Titel für Frage ${q.number}"
+          />
+          <div class="question-answer-group" role="group" aria-label="Richtige Antwort für Frage ${q.number}">
+            ${ansButtons}
+          </div>
+          <button type="button" class="btn btn-small ${isCurrent ? 'btn-primary' : 'btn-secondary'}" data-q-select="${idx}" ${isCurrent ? 'disabled' : ''}>
+            ${isCurrent ? 'Läuft' : 'Wählen'}
+          </button>
+          <button type="button" class="btn btn-small btn-ghost" data-q-remove="${idx}" aria-label="Frage ${q.number} entfernen" ${onlyEmptyDefault ? 'disabled' : ''}>✕</button>
+        </div>
+      `;
     })
     .join('');
 }
@@ -532,12 +659,15 @@ function commitAndResetQuestion() {
   }
 
   debouncer.reset();
-  evalCorrectAnswer = null;
+  evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
   evalViewedHistoryEntry = null;
-  questionBadge.textContent = `Frage ${sessionHistory.getCurrentNumber()}`;
+  updateQuestionBadge();
   refreshScanUi();
   drawOverlay(lastDetections, lastSrcW, lastSrcH);
   renderSessionHistory();
+  if (sessionDialog.open) {
+    renderSessionQuestions();
+  }
 }
 
 // --- Print Dialog ---
@@ -574,7 +704,13 @@ soundToggleBtn.addEventListener('click', () => {
 });
 
 startCameraBtn.addEventListener('click', startCamera);
-startDemoInlineBtn.addEventListener('click', startDemoMode);
+startDemoInlineBtn.addEventListener('click', () => startDemoMode({ resetExisting: true }));
+
+cameraStopBtn.addEventListener('click', () => {
+  stopActiveSource();
+  refreshScanUi();
+  cameraPrompt.hidden = false;
+});
 
 demoRotateBtn.addEventListener('click', () => {
   if (mode !== 'demo' || !demoState) return;
@@ -589,12 +725,11 @@ demoRotateBtn.addEventListener('click', () => {
 
 demoShuffleBtn.addEventListener('click', () => {
   if (mode !== 'demo') return;
-  startDemoMode();
+  startDemoMode({ resetExisting: true });
 });
 
 demoStopBtn.addEventListener('click', () => {
   stopActiveSource();
-  debouncer.reset();
   refreshScanUi();
   cameraPrompt.hidden = false;
 });
@@ -602,6 +737,7 @@ demoStopBtn.addEventListener('click', () => {
 evalBtn.addEventListener('click', () => {
   unlockAudio();
   evalViewedHistoryEntry = null;
+  evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
   renderEvalChart();
   evalDialog.showModal();
 });
@@ -615,6 +751,135 @@ evalContinueBtn.addEventListener('click', () => evalDialog.close());
 evalNextBtn.addEventListener('click', () => {
   commitAndResetQuestion();
   evalDialog.close();
+});
+
+evalDeleteBtn.addEventListener('click', () => {
+  handleTwoTap(evalDeleteBtn, 'Ergebnis löschen', 'Wirklich löschen?', () => {
+    if (evalViewedHistoryEntry) {
+      sessionHistory.clearResult(evalViewedHistoryEntry.questionIndex);
+      evalViewedHistoryEntry = null;
+      renderSessionHistory();
+      if (sessionDialog.open) renderSessionQuestions();
+      evalDialog.close();
+    } else {
+      debouncer.reset();
+      refreshScanUi();
+      drawOverlay(lastDetections, lastSrcW, lastSrcH);
+      evalDialog.close();
+    }
+  });
+});
+
+clearResultsBtn.addEventListener('click', () => {
+  handleTwoTap(clearResultsBtn, 'Ergebnisse löschen', 'Wirklich löschen?', () => {
+    sessionHistory.clearAllResults();
+    debouncer.reset();
+    evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
+    evalViewedHistoryEntry = null;
+    updateQuestionBadge();
+    refreshScanUi();
+    drawOverlay(lastDetections, lastSrcW, lastSrcH);
+    renderSessionHistory();
+    if (sessionDialog.open) renderSessionQuestions();
+  });
+});
+
+function openSessionPlanner() {
+  disarmTwoTap(sessionResetAllBtn, 'Alles zurücksetzen');
+  renderSessionQuestions();
+  sessionDialog.showModal();
+}
+
+openSessionBtn.addEventListener('click', openSessionPlanner);
+questionBadge.addEventListener('click', openSessionPlanner);
+
+addQuestionBtn.addEventListener('click', () => {
+  sessionHistory.addQuestion();
+  renderSessionQuestions();
+});
+
+fillFiveBtn.addEventListener('click', () => {
+  sessionHistory.ensureQuestionCount(5);
+  renderSessionQuestions();
+});
+
+sessionResetAllBtn.addEventListener('click', () => {
+  handleTwoTap(sessionResetAllBtn, 'Alles zurücksetzen', 'Wirklich alles löschen?', () => {
+    sessionHistory.resetSession();
+    debouncer.reset();
+    evalCorrectAnswer = null;
+    evalViewedHistoryEntry = null;
+    updateQuestionBadge();
+    refreshScanUi();
+    drawOverlay(lastDetections, lastSrcW, lastSrcH);
+    renderSessionHistory();
+    renderSessionQuestions();
+  });
+});
+
+sessionQuestionsList.addEventListener('input', (e) => {
+  const input = e.target.closest('.question-title-input');
+  if (!input) return;
+  const idx = Number.parseInt(input.getAttribute('data-q-index'), 10);
+  sessionHistory.updateQuestion(idx, { title: input.value });
+  updateQuestionBadge();
+  renderSessionHistory();
+});
+
+sessionQuestionsList.addEventListener('click', (e) => {
+  const ansBtn = e.target.closest('.q-ans-btn');
+  if (ansBtn) {
+    const idx = Number.parseInt(ansBtn.getAttribute('data-q-index'), 10);
+    const ans = ansBtn.getAttribute('data-q-ans') || null;
+    sessionHistory.updateQuestion(idx, { correctAnswer: ans });
+    if (idx === sessionHistory.getCurrentIndex()) {
+      evalCorrectAnswer = ans;
+    }
+    renderSessionQuestions();
+    renderSessionHistory();
+    return;
+  }
+
+  const selBtn = e.target.closest('[data-q-select]');
+  if (selBtn) {
+    const targetIdx = Number.parseInt(selBtn.getAttribute('data-q-select'), 10);
+    if (targetIdx !== sessionHistory.getCurrentIndex()) {
+      const stats = debouncer.getStats();
+      if (stats.total > 0) {
+        sessionHistory.record({
+          total: stats.total,
+          counts: stats.counts,
+          correctAnswer: evalCorrectAnswer,
+        });
+        debouncer.reset();
+      }
+      sessionHistory.selectQuestion(targetIdx);
+      evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
+      evalViewedHistoryEntry = null;
+      updateQuestionBadge();
+      refreshScanUi();
+      drawOverlay(lastDetections, lastSrcW, lastSrcH);
+      renderSessionHistory();
+      renderSessionQuestions();
+    }
+    return;
+  }
+
+  const remBtn = e.target.closest('[data-q-remove]');
+  if (remBtn) {
+    const idx = Number.parseInt(remBtn.getAttribute('data-q-remove'), 10);
+    const wasCurrent = idx === sessionHistory.getCurrentIndex();
+    sessionHistory.removeQuestion(idx);
+    if (wasCurrent) {
+      debouncer.reset();
+      evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
+      refreshScanUi();
+      drawOverlay(lastDetections, lastSrcW, lastSrcH);
+    }
+    updateQuestionBadge();
+    renderSessionHistory();
+    renderSessionQuestions();
+  }
 });
 
 chartContainer.addEventListener('click', (e) => {
@@ -641,10 +906,10 @@ for (const btn of document.querySelectorAll('.pick-btn')) {
 sessionList.addEventListener('click', (e) => {
   const chip = e.target.closest('.session-chip');
   if (!chip) return;
-  const idx = Number.parseInt(chip.getAttribute('data-history-index'), 10);
-  const items = sessionHistory.getAll();
-  if (items[idx]) {
-    evalViewedHistoryEntry = items[idx];
+  const qIdx = Number.parseInt(chip.getAttribute('data-history-index'), 10);
+  const q = sessionHistory.getQuestions()[qIdx];
+  if (q && q.result) {
+    evalViewedHistoryEntry = { ...q.result, questionIndex: qIdx };
     renderEvalChart();
     evalDialog.showModal();
   }
@@ -669,7 +934,7 @@ openDemoBtn.addEventListener('click', () => {
 
 launchDemoBtn.addEventListener('click', () => {
   demoDialog.close();
-  startDemoMode();
+  startDemoMode({ resetExisting: true });
 });
 
 runSelftestBtn.addEventListener('click', () => {
@@ -721,4 +986,5 @@ checkProtocolSafety();
 registerOfflineWorker();
 initCardGrid();
 initPrintRangeOptions();
+updateQuestionBadge();
 refreshScanUi();
