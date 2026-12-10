@@ -22,6 +22,10 @@
       </div>
 
       <nav class="top-actions" aria-label="Spielsteuerung">
+        <button type="button" id="open-buzzer-qr-btn" class="btn btn-ghost">
+          <span aria-hidden="true">🔔</span>
+          <span>iPad-Buzzer</span>
+        </button>
         <button type="button" id="open-presets-btn" class="btn btn-ghost">
           <span aria-hidden="true">📚</span>
           <span>Vorlagen</span>
@@ -432,6 +436,31 @@
       <div class="podium-actions">
         <button type="button" id="podium-replay-btn" class="btn btn-primary">Nochmal spielen (Punkte auf 0)</button>
         <button type="button" id="podium-presets-btn" class="btn btn-ghost">Anderes Board wählen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 7. iPad Buzzer QR Dialog -->
+  <dialog id="buzzer-qr-dialog" class="modal modal-md" closedby="any" aria-labelledby="buzzer-qr-title">
+    <div class="modal-header">
+      <h1 id="buzzer-qr-title" class="modal-title">Schüler-iPads als Tisch-Buzzer</h1>
+      <button type="button" class="btn btn-small btn-ghost" data-close-dialog="buzzer-qr-dialog">Schließen</button>
+    </div>
+    <div class="modal-body buzzer-qr-body">
+      <p class="help-text">
+        Jede Tischgruppe scannt den QR-Code mit der iPad-Kamera. Der Buzzer läuft lokal im Browser
+        (kein Schüler-Namen/Tracking, funktioniert auch bei getrenntem Lehrer- &amp; Schüler-WLAN mit eindeutigem Gruppen-Ton und Blitz-Anzeige).
+      </p>
+      <div id="buzzer-qr-team-pills" class="quick-presets"></div>
+      <div class="buzzer-qr-card">
+        <div id="buzzer-qr-svg" class="buzzer-qr-svg"></div>
+        <div class="buzzer-qr-meta">
+          <code id="buzzer-qr-url" class="buzzer-qr-url"></code>
+          <div class="btn-row">
+            <button type="button" id="copy-buzzer-url-btn" class="btn btn-small btn-primary">Link kopieren</button>
+            <a id="open-buzzer-tab-link" class="btn btn-small btn-ghost" href="./buzzer.html" target="_blank" rel="noopener">Im neuen Tab testen</a>
+          </div>
+        </div>
       </div>
     </div>
   </dialog>

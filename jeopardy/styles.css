@@ -1307,6 +1307,46 @@ dialog::backdrop {
   gap: 10px;
 }
 
+/* iPad Buzzer QR Dialog */
+.buzzer-qr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.buzzer-qr-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.buzzer-qr-svg {
+  flex: 0 0 auto;
+  line-height: 0;
+  padding: 6px;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.buzzer-qr-meta {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buzzer-qr-url {
+  font-size: 0.78rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
 /* Toast */
 .toast-region {
   position: fixed;

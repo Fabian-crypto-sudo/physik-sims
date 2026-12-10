@@ -39,6 +39,7 @@ import {
   serializeBoardForExport,
 } from './share.js';
 import { sound } from './audio.js';
+import { renderQrSvg } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -156,6 +157,15 @@ const els = {
   podiumRankingList: $('podium-ranking-list'),
   podiumReplayBtn: $('podium-replay-btn'),
   podiumPresetsBtn: $('podium-presets-btn'),
+
+  // Buzzer QR dialog
+  openBuzzerQrBtn: $('open-buzzer-qr-btn'),
+  buzzerQrDialog: $('buzzer-qr-dialog'),
+  buzzerQrTeamPills: $('buzzer-qr-team-pills'),
+  buzzerQrSvg: $('buzzer-qr-svg'),
+  buzzerQrUrl: $('buzzer-qr-url'),
+  copyBuzzerUrlBtn: $('copy-buzzer-url-btn'),
+  openBuzzerTabLink: $('open-buzzer-tab-link'),
 };
 
 // Runtime UI state
@@ -1087,6 +1097,63 @@ function openPresetsDialog() {
 }
 
 // ---------------------------------------------------------------------------
+// iPad Buzzer QR Dialog
+// ---------------------------------------------------------------------------
+
+let selectedBuzzerTeamIdx = null; // null = generic buzzer.html
+
+function getBuzzerTargetUrl() {
+  const base = new URL('./buzzer.html', window.location.href);
+  if (selectedBuzzerTeamIdx !== null) {
+    const team = state.teams[selectedBuzzerTeamIdx];
+    base.searchParams.set('team', String(selectedBuzzerTeamIdx + 1));
+    if (team?.name) {
+      base.searchParams.set('name', team.name);
+    }
+  }
+  return base.href;
+}
+
+function renderBuzzerQrModal() {
+  els.buzzerQrTeamPills.replaceChildren();
+
+  const makePill = (label, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isActive = selectedBuzzerTeamIdx === idx;
+    btn.className = `btn btn-small ${isActive ? 'btn-primary' : 'btn-ghost'}`;
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      selectedBuzzerTeamIdx = idx;
+      renderBuzzerQrModal();
+    });
+    return btn;
+  };
+
+  els.buzzerQrTeamPills.appendChild(makePill('Freie Gruppenwahl', null));
+  state.teams.forEach((team, idx) => {
+    els.buzzerQrTeamPills.appendChild(makePill(team.name, idx));
+  });
+
+  const url = getBuzzerTargetUrl();
+  els.buzzerQrUrl.textContent = url;
+  els.openBuzzerTabLink.href = url;
+  try {
+    els.buzzerQrSvg.innerHTML = renderQrSvg(url, { sizePx: 200, quiet: 3 });
+  } catch {
+    els.buzzerQrSvg.textContent = 'QR-Code für lange URL nicht verfügbar — bitte Link kopieren.';
+  }
+}
+
+function openBuzzerQrDialog() {
+  selectedBuzzerTeamIdx = null;
+  renderBuzzerQrModal();
+  if (!els.buzzerQrDialog.open) {
+    els.buzzerQrDialog.showModal();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Light-dismiss Safari fallback + Global Event Wiring
 // ---------------------------------------------------------------------------
 
@@ -1121,6 +1188,7 @@ function wireEvents() {
   setupDialogFallbacks();
 
   // Topbar
+  els.openBuzzerQrBtn.addEventListener('click', openBuzzerQrDialog);
   els.openPresetsBtn.addEventListener('click', openPresetsDialog);
   els.openSetupBtn.addEventListener('click', () => openSetupDialog('teams'));
   els.soundToggleBtn.addEventListener('click', () => {
@@ -1428,6 +1496,16 @@ function wireEvents() {
   els.podiumPresetsBtn.addEventListener('click', () => {
     els.podiumDialog.close();
     openPresetsDialog();
+  });
+
+  els.copyBuzzerUrlBtn.addEventListener('click', async () => {
+    const url = getBuzzerTargetUrl();
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      showToast('Buzzer-Link kopiert!');
+    } else {
+      window.prompt('Buzzer-Link kopieren:', url);
+    }
   });
 }
 

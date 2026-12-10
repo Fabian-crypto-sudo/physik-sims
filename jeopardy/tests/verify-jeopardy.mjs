@@ -38,6 +38,7 @@ import {
   parseImportedBoard,
   serializeBoardForExport,
 } from '../js/share.js';
+import { renderQrSvg } from '../js/qr.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -221,6 +222,20 @@ const JEOPARDY_DIR = path.resolve(__dirname, '..');
   for (const id of referencedIds) {
     assert.ok(htmlIds.has(id), `DOM id "${id}" referenced in app.js is missing from index.html`);
   }
+
+  // Verify buzzer.html + buzzer.js DOM IDs
+  const buzzerHtml = fs.readFileSync(path.join(JEOPARDY_DIR, 'buzzer.html'), 'utf8');
+  const buzzerJs = fs.readFileSync(path.join(JEOPARDY_DIR, 'js/buzzer.js'), 'utf8');
+  const buzzerHtmlIds = new Set([...buzzerHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const buzzerRefIds = [...buzzerJs.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.ok(buzzerRefIds.length >= 10, 'Expected buzzer.js to reference DOM IDs via $()');
+  for (const id of buzzerRefIds) {
+    assert.ok(buzzerHtmlIds.has(id), `DOM id "${id}" referenced in buzzer.js is missing from buzzer.html`);
+  }
+
+  // Verify pure-JS QR generator outputs valid SVG for typical buzzer URL
+  const svg = renderQrSvg('https://fabian-crypto-sudo.github.io/physik-sims/jeopardy/buzzer.html?team=1', { sizePx: 200 });
+  assert.ok(svg.startsWith('<svg ') && svg.includes('<path d="M'), 'QR SVG output should be valid');
 }
 
 console.log('All Schuljeopardy verification checks passed!');

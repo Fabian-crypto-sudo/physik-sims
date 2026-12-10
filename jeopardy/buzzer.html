@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>iPad-Buzzer — Schuljeopardy</title>
+  <link rel="stylesheet" href="./buzzer.css">
+</head>
+<body>
+  <div id="buzzer-shell" class="buzzer-shell">
+    <header class="buzzer-topbar">
+      <div class="buzzer-brand">
+        <a id="back-to-board-link" class="back-link" href="./index.html" title="Zum Jeopardy-Brett">← Brett</a>
+        <h1 class="buzzer-title">Tisch-Buzzer</h1>
+        <span id="wakelock-pill" class="pill pill-muted">Bildschirm: Normal</span>
+      </div>
+
+      <div class="buzzer-top-controls">
+        <button type="button" id="test-sound-btn" class="btn btn-small btn-ghost">
+          <span aria-hidden="true">🔔</span>
+          <span>Test-Ton</span>
+        </button>
+        <button type="button" id="buzzer-sound-btn" class="btn btn-small btn-ghost" aria-pressed="true">
+          <span aria-hidden="true">🔊</span>
+          <span id="buzzer-sound-label">Ton: An</span>
+        </button>
+        <button type="button" id="lock-setup-btn" class="btn btn-small btn-primary" aria-pressed="false">
+          <span aria-hidden="true">🔒</span>
+          <span id="lock-setup-label">Setup sperren</span>
+        </button>
+      </div>
+    </header>
+
+    <section id="setup-strip" class="setup-strip" aria-label="Gruppenwahl und Buzzer-Optionen">
+      <div class="team-pills" role="radiogroup" aria-label="Tischgruppe wählen" id="team-selector"></div>
+
+      <div class="setup-options">
+        <label class="field-inline">
+          <span>Name:</span>
+          <input type="text" id="team-name-input" maxlength="28" placeholder="Tischgruppe 1">
+        </label>
+        <label class="field-inline">
+          <span>Sperrzeit:</span>
+          <select id="cooldown-select">
+            <option value="4000">4 Sekunden</option>
+            <option value="6000">6 Sekunden</option>
+            <option value="0">Manuell entsperren</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <main class="buzzer-stage">
+      <button
+        type="button"
+        id="giant-buzzer-btn"
+        class="giant-buzzer"
+        aria-live="assertive"
+      >
+        <span id="buzzer-team-badge" class="buzzer-team-badge">Tischgruppe 1</span>
+        <span id="buzzer-main-label" class="buzzer-main-label">BUZZER</span>
+        <span id="buzzer-sub-label" class="buzzer-sub-label">Antippen zum Melden</span>
+        <span id="buzzer-time-label" class="buzzer-time-label" hidden></span>
+        <span id="cooldown-track" class="cooldown-track" hidden>
+          <span id="cooldown-fill" class="cooldown-fill"></span>
+        </span>
+      </button>
+
+      <div id="manual-reset-bar" class="manual-reset-bar" hidden>
+        <button type="button" id="manual-reset-btn" class="btn btn-ghost btn-lg">
+          ↺ Buzzer wieder freigeben
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./js/buzzer.js"></script>
+</body>
+</html>
