@@ -36,6 +36,8 @@ jobs:
           cp -r sims _site/sims
           cp -r plickers _site/plickers
           rm -rf _site/plickers/tests
+          cp -r jeopardy _site/jeopardy
+          rm -rf _site/jeopardy/tests
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

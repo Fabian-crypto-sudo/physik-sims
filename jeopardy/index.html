@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <title>Schuljeopardy — Interaktives Klassenquiz</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <a class="brand-back" href="../index.html" title="Zurück zur Übersicht">← Sims</a>
+        <div class="brand-titles">
+          <h1 id="board-title" class="brand-title">Schuljeopardy</h1>
+          <div class="brand-meta">
+            <span id="progress-pill" class="pill pill-accent">25 / 25 Fragen offen</span>
+            <span id="penalty-pill" class="pill pill-muted">Falsch: −Punkte</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="Spielsteuerung">
+        <button type="button" id="open-presets-btn" class="btn btn-ghost">
+          <span aria-hidden="true">📚</span>
+          <span>Vorlagen</span>
+        </button>
+        <button type="button" id="open-setup-btn" class="btn btn-ghost">
+          <span aria-hidden="true">✏️</span>
+          <span>Setup &amp; Fragen</span>
+        </button>
+        <button type="button" id="sound-toggle-btn" class="btn btn-ghost" aria-pressed="true">
+          <span aria-hidden="true">🔊</span>
+          <span id="sound-toggle-label">Ton: An</span>
+        </button>
+        <button type="button" id="reset-board-btn" class="btn btn-ghost">
+          <span aria-hidden="true">↺</span>
+          <span>Reset</span>
+        </button>
+        <button type="button" id="finish-round-btn" class="btn btn-gold">
+          <span aria-hidden="true">🏆</span>
+          <span id="finish-round-label">Finale / Sieger</span>
+        </button>
+      </nav>
+    </header>
+
+    <div id="complete-banner" class="complete-banner" hidden>
+      <div class="complete-banner-text">
+        <strong>Alle Fragen auf dem Brett gespielt!</strong>
+        <span id="complete-banner-hint">Bereit für das große Finale?</span>
+      </div>
+      <button type="button" id="banner-continue-btn" class="btn btn-gold">Weiter zum Finale →</button>
+    </div>
+
+    <main class="board-stage">
+      <div id="jeopardy-board" class="jeopardy-board" role="grid" aria-label="Jeopardy-Spielbrett"></div>
+    </main>
+
+    <section class="scoreboard-dock" aria-label="Punktestand der Gruppen">
+      <div id="scoreboard-list" class="scoreboard-list"></div>
+    </section>
+  </div>
+
+  <!-- Toast region -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <!-- 1. Question Modal -->
+  <dialog id="question-dialog" class="modal modal-xl" closedby="none" aria-labelledby="q-modal-title">
+    <div class="modal-header">
+      <div class="q-badges">
+        <h1 id="q-modal-title" class="modal-title">Kategorie</h1>
+        <span id="q-points-pill" class="pill pill-gold">100 Punkte</span>
+        <span id="q-used-badge" class="pill pill-muted" hidden>Bereits gespielt</span>
+      </div>
+      <div class="q-header-right">
+        <div id="q-timer-box" class="timer-box" hidden>
+          <span id="q-timer-display" class="timer-display">00:30</span>
+          <button type="button" id="q-timer-toggle-btn" class="btn btn-small btn-ghost">Start</button>
+          <button type="button" id="q-timer-reset-btn" class="btn btn-small btn-ghost" title="Timer zurücksetzen">↺</button>
+        </div>
+        <button type="button" id="q-close-btn" class="btn btn-ghost btn-small">Schließen (Esc)</button>
+      </div>
+    </div>
+
+    <div class="modal-body q-modal-body">
+      <div class="q-prompt-card">
+        <p id="q-prompt-text" class="q-prompt-text"></p>
+        <p id="q-hint-text" class="q-hint-text" hidden></p>
+      </div>
+
+      <div class="q-reveal-bar">
+        <button type="button" id="q-hint-btn" class="btn btn-ghost" hidden>Tipp anzeigen</button>
+        <button type="button" id="q-reveal-btn" class="btn btn-primary btn-lg">
+          Lösung aufdecken <kbd class="kbd">Leertaste</kbd>
+        </button>
+      </div>
+
+      <div id="q-answer-card" class="q-answer-card" hidden>
+        <div class="q-answer-label">Lösung / Antwort</div>
+        <p id="q-answer-text" class="q-answer-text"></p>
+      </div>
+
+      <section id="q-scoring-section" class="q-scoring-section" aria-label="Punktevergabe">
+        <div class="q-scoring-head">
+          <span class="meta-label">Punkte vergeben (Falsch = <span id="q-penalty-mode-label">−Punkte</span>)</span>
+          <button type="button" id="q-resolve-none-btn" class="btn btn-small btn-ghost">Niemand / Auflösen (0 Pkt.)</button>
+        </div>
+        <div id="q-team-actions" class="q-team-actions"></div>
+      </section>
+
+      <div id="q-reopen-bar" class="q-reopen-bar" hidden>
+        <span id="q-awarded-info" class="meta-label"></span>
+        <button type="button" id="q-reopen-btn" class="btn btn-ghost">Feld wieder freigeben (Punkte rückgängig)</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 2. Setup & Editor Modal -->
+  <dialog id="setup-dialog" class="modal modal-xl" closedby="none" aria-labelledby="setup-modal-title">
+    <div class="modal-header">
+      <h1 id="setup-modal-title" class="modal-title">Setup &amp; Fragen bearbeiten</h1>
+      <div class="modal-header-actions">
+        <span id="setup-dirty-msg" class="dirty-warning" role="status" aria-live="polite">Ungespeicherte Änderungen</span>
+        <button type="button" id="setup-cancel-btn" class="btn btn-ghost">Abbrechen</button>
+        <button type="button" id="setup-save-btn" class="btn btn-primary">Übernehmen &amp; Schließen</button>
+      </div>
+    </div>
+
+    <div class="tabs-bar" role="tablist" aria-label="Setup-Bereiche">
+      <button type="button" role="tab" class="tab-btn" id="tab-btn-teams" aria-selected="true" aria-controls="tab-panel-teams" data-tab="teams">1. Gruppen</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-btn-board" aria-selected="false" aria-controls="tab-panel-board" data-tab="board">2. Kategorien &amp; Fragen</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-btn-rules" aria-selected="false" aria-controls="tab-panel-rules" data-tab="rules">3. Finale, Stechen &amp; Regeln</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-btn-share" aria-selected="false" aria-controls="tab-panel-share" data-tab="share">4. Speichern &amp; Teilen</button>
+    </div>
+
+    <div class="modal-body setup-modal-body">
+      <!-- Tab 1: Teams -->
+      <section id="tab-panel-teams" role="tabpanel" aria-labelledby="tab-btn-teams" class="tab-panel">
+        <div class="form-row">
+          <div class="field">
+            <label for="setup-board-title">Titel des Quiz-Bretts</label>
+            <input type="text" id="setup-board-title" maxlength="80" placeholder="z. B. Physik Kl. 8 — Mechanik">
+          </div>
+        </div>
+
+        <div class="panel-subheader">
+          <h2>Tischgruppen / Teams (2–8)</h2>
+          <div class="quick-presets">
+            <button type="button" class="btn btn-small btn-ghost" data-team-count="2">2 Teams</button>
+            <button type="button" class="btn btn-small btn-ghost" data-team-count="4">4 Tischgruppen</button>
+            <button type="button" class="btn btn-small btn-ghost" data-team-count="6">6 Tischgruppen</button>
+            <button type="button" id="setup-add-team-btn" class="btn btn-small btn-primary">+ Gruppe</button>
+          </div>
+        </div>
+        <div id="setup-teams-list" class="setup-teams-list"></div>
+      </section>
+
+      <!-- Tab 2: Categories & Questions -->
+      <section id="tab-panel-board" role="tabpanel" aria-labelledby="tab-btn-board" class="tab-panel" hidden>
+        <div class="board-dims-bar">
+          <div class="field-inline">
+            <label for="setup-cat-count">Kategorien:</label>
+            <select id="setup-cat-count">
+              <option value="3">3 Kategorien</option>
+              <option value="4">4 Kategorien</option>
+              <option value="5">5 Kategorien</option>
+              <option value="6">6 Kategorien</option>
+            </select>
+          </div>
+          <div class="field-inline">
+            <label for="setup-row-count">Fragen pro Kategorie:</label>
+            <select id="setup-row-count">
+              <option value="3">3 Stufen</option>
+              <option value="4">4 Stufen</option>
+              <option value="5">5 Stufen</option>
+            </select>
+          </div>
+          <div class="quick-presets">
+            <button type="button" id="scale-100-btn" class="btn btn-small btn-ghost">Punkte 100–500</button>
+            <button type="button" id="scale-200-btn" class="btn btn-small btn-ghost">Punkte 200–1000</button>
+          </div>
+        </div>
+
+        <div class="editor-split">
+          <div class="editor-matrix-pane">
+            <p class="help-text">Kategorie-Namen direkt bearbeiten oder ein Feld zum Bearbeiten anklicken:</p>
+            <div id="editor-mini-grid" class="editor-mini-grid"></div>
+          </div>
+
+          <div class="editor-detail-pane">
+            <div class="editor-detail-head">
+              <h2 id="editor-cell-heading">Feld bearbeiten</h2>
+              <button type="button" id="editor-next-cell-btn" class="btn btn-small btn-ghost">Nächstes Feld →</button>
+            </div>
+
+            <div class="symbol-bar" aria-label="Sonderzeichen einfügen">
+              <span class="meta-label">Einfügen:</span>
+              <button type="button" class="sym-btn" data-sym="²">²</button>
+              <button type="button" class="sym-btn" data-sym="³">³</button>
+              <button type="button" class="sym-btn" data-sym="√">√</button>
+              <button type="button" class="sym-btn" data-sym="Δ">Δ</button>
+              <button type="button" class="sym-btn" data-sym="π">π</button>
+              <button type="button" class="sym-btn" data-sym="α">α</button>
+              <button type="button" class="sym-btn" data-sym="→">→</button>
+              <button type="button" class="sym-btn" data-sym="·">·</button>
+              <button type="button" class="sym-btn" data-sym="°C">°C</button>
+              <button type="button" class="sym-btn" data-sym="Ω">Ω</button>
+              <button type="button" class="sym-btn" data-sym="≈">≈</button>
+              <button type="button" class="sym-btn" data-sym="≠">≠</button>
+            </div>
+
+            <div class="field">
+              <label for="editor-q-points">Punkte</label>
+              <input type="number" id="editor-q-points" min="10" max="10000" step="10">
+            </div>
+            <div class="field">
+              <label for="editor-q-prompt">Frage / Aufgabe (wird der Klasse gezeigt)</label>
+              <textarea id="editor-q-prompt" rows="3" placeholder="Frage oder Aufgabe eingeben…"></textarea>
+            </div>
+            <div class="field">
+              <label for="editor-q-answer">Lösung / Antwort (wird erst nach Klick aufgedeckt)</label>
+              <textarea id="editor-q-answer" rows="3" placeholder="Normale Antwort eingeben (kein ‚Was ist …?‘ nötig)…"></textarea>
+            </div>
+            <div class="field">
+              <label for="editor-q-hint">Optionaler Tipp (nur auf Klick sichtbar)</label>
+              <input type="text" id="editor-q-hint" placeholder="Optionaler Denkanstoß…">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Finale, Tiebreaker & Rules -->
+      <section id="tab-panel-rules" role="tabpanel" aria-labelledby="tab-btn-rules" class="tab-panel" hidden>
+        <div class="rules-grid">
+          <fieldset class="card-fieldset">
+            <legend>Spielregeln</legend>
+            <div class="field">
+              <label for="setup-penalty-select">Bei falscher Antwort</label>
+              <select id="setup-penalty-select">
+                <option value="deduct">Klassisch: Minuspunkte (−Punktwert)</option>
+                <option value="zero">Schul-Modus: 0 Punkte (kein Abzug)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="setup-timer-select">Optionaler Frage-Timer</label>
+              <select id="setup-timer-select">
+                <option value="0">Aus (ohne Zeitlimit)</option>
+                <option value="15">15 Sekunden</option>
+                <option value="30">30 Sekunden</option>
+                <option value="45">45 Sekunden</option>
+                <option value="60">60 Sekunden</option>
+                <option value="90">90 Sekunden</option>
+              </select>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="setup-tiebreaker-toggle">
+              <span>Bei Gleichstand auf Platz 1 automatisch Tiebreaker (Stechen) auslösen</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="card-fieldset">
+            <legend>Bockschwere Finale-Frage (Wetteinsatz)</legend>
+            <label class="checkbox-row">
+              <input type="checkbox" id="setup-final-toggle">
+              <span>Finale-Frage nach Abschluss des Bretts aktivieren</span>
+            </label>
+            <div class="field">
+              <label for="setup-final-floor">Mindest-Max-Einsatz für Gruppen mit ≤ 0 Punkten</label>
+              <input type="number" id="setup-final-floor" min="100" max="5000" step="100">
+            </div>
+            <div class="field">
+              <label for="setup-final-prompt">Finale-Frage</label>
+              <textarea id="setup-final-prompt" rows="3" placeholder="Anspruchsvolle Abschlussfrage für alle Gruppen…"></textarea>
+            </div>
+            <div class="field">
+              <label for="setup-final-answer">Finale-Lösung</label>
+              <textarea id="setup-final-answer" rows="3" placeholder="Musterlösung zur Finalfrage…"></textarea>
+            </div>
+          </fieldset>
+
+          <fieldset class="card-fieldset card-fieldset-wide">
+            <legend>Tiebreaker / Stechen (optional vorbereitet)</legend>
+            <p class="help-text">Wenn leer gelassen, kann die Lehrkraft beim Gleichstand spontan eine Schätz- oder Buzzer-Frage stellen und die Siegergruppe direkt anklicken.</p>
+            <div class="two-col">
+              <div class="field">
+                <label for="setup-tie-prompt">Stechen-Frage</label>
+                <textarea id="setup-tie-prompt" rows="2" placeholder="Optional: Vorbereitete Stechen-Frage…"></textarea>
+              </div>
+              <div class="field">
+                <label for="setup-tie-answer">Stechen-Lösung</label>
+                <textarea id="setup-tie-answer" rows="2" placeholder="Optional: Lösung…"></textarea>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <!-- Tab 4: Save & Share -->
+      <section id="tab-panel-share" role="tabpanel" aria-labelledby="tab-btn-share" class="tab-panel" hidden>
+        <div class="share-grid">
+          <div class="card-fieldset">
+            <h2>Als JSON-Datei sichern &amp; laden</h2>
+            <p class="help-text">Ideal, um ein Board zu Hause am Laptop vorzubereiten und im Unterricht am Beamer oder iPad zu laden.</p>
+            <div class="btn-row">
+              <button type="button" id="export-json-btn" class="btn btn-primary">Board als JSON herunterladen</button>
+              <label class="btn btn-ghost file-btn">
+                JSON-Datei importieren
+                <input type="file" id="import-json-input" accept=".json,application/json" hidden>
+              </label>
+            </div>
+            <p id="import-error-msg" class="error-text" hidden></p>
+          </div>
+
+          <div class="card-fieldset">
+            <h2>Über URL-Link teilen</h2>
+            <p class="help-text">Kodiert das aktuelle Board (ohne laufende Punktestände) direkt im URL-Hash — kein Server, kein Account nötig.</p>
+            <div class="btn-row">
+              <button type="button" id="copy-share-link-btn" class="btn btn-primary">Share-Link kopieren</button>
+            </div>
+            <p id="share-link-info" class="help-text"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- 3. Presets Dialog -->
+  <dialog id="presets-dialog" class="modal modal-md" closedby="any" aria-labelledby="presets-modal-title">
+    <div class="modal-header">
+      <h1 id="presets-modal-title" class="modal-title">Beispiel-Boards &amp; Vorlagen</h1>
+      <button type="button" class="btn btn-small btn-ghost" data-close-dialog="presets-dialog">Schließen</button>
+    </div>
+    <div class="modal-body">
+      <p class="help-text">Wähle ein fertiges Schul-Quiz zum sofortigen Ausprobieren oder eine leere Vorlage (aktueller Spielstand wird ersetzt):</p>
+      <div id="presets-list" class="presets-list"></div>
+    </div>
+  </dialog>
+
+  <!-- 4. Final Question Dialog (3 steps) -->
+  <dialog id="final-dialog" class="modal modal-xl" closedby="none" aria-labelledby="final-modal-title">
+    <div class="modal-header">
+      <div class="q-badges">
+        <h1 id="final-modal-title" class="modal-title">Finale Master-Frage</h1>
+        <span id="final-step-pill" class="pill pill-gold">Schritt 1 von 3: Einsätze</span>
+      </div>
+      <button type="button" id="final-close-btn" class="btn btn-small btn-ghost">Zurück zum Brett</button>
+    </div>
+
+    <div class="modal-body final-modal-body">
+      <!-- Step 1: Wagers -->
+      <div id="final-step-wagers" class="final-step">
+        <p class="final-intro">
+          Jede Tischgruppe legt geheim ihren <strong>Punkte-Einsatz</strong> fest (z. B. auf Zettel oder Mini-Whiteboard).
+          Bei richtiger Antwort gibt es den Einsatz <strong>dazu</strong>, bei falscher Antwort wird er <strong>abgezogen</strong>.
+        </p>
+        <div id="final-wagers-list" class="final-wagers-list"></div>
+        <div class="final-footer-actions">
+          <button type="button" id="final-to-question-btn" class="btn btn-gold btn-lg">Einsätze fixieren &amp; Finalfrage zeigen →</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Question & Reveal -->
+      <div id="final-step-question" class="final-step" hidden>
+        <div class="q-prompt-card final-prompt-card">
+          <p id="final-prompt-display" class="q-prompt-text"></p>
+        </div>
+
+        <div class="q-reveal-bar">
+          <button type="button" id="final-reveal-btn" class="btn btn-primary btn-lg">Lösung aufdecken</button>
+        </div>
+
+        <div id="final-answer-card" class="q-answer-card" hidden>
+          <div class="q-answer-label">Musterlösung</div>
+          <p id="final-answer-display" class="q-answer-text"></p>
+        </div>
+
+        <div id="final-eval-section" class="final-eval-section" hidden>
+          <span class="meta-label">Auswertung der Gruppen:</span>
+          <div id="final-eval-list" class="final-eval-list"></div>
+          <div class="final-footer-actions">
+            <button type="button" id="final-apply-btn" class="btn btn-gold btn-lg">Finale verbuchen &amp; Weiter →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 5. Tiebreaker Dialog -->
+  <dialog id="tiebreaker-dialog" class="modal modal-lg" closedby="none" aria-labelledby="tiebreaker-modal-title">
+    <div class="modal-header">
+      <div class="q-badges">
+        <h1 id="tiebreaker-modal-title" class="modal-title">Gleichstand! Stechen um Platz 1</h1>
+        <span class="pill pill-gold">Tiebreaker</span>
+      </div>
+      <button type="button" id="tiebreaker-skip-btn" class="btn btn-small btn-ghost">Ohne Stechen zur Ehrung</button>
+    </div>
+
+    <div class="modal-body tie-modal-body">
+      <p id="tie-leaders-intro" class="final-intro"></p>
+
+      <div class="q-prompt-card">
+        <p id="tie-prompt-display" class="q-prompt-text"></p>
+      </div>
+
+      <div id="tie-reveal-bar" class="q-reveal-bar">
+        <button type="button" id="tie-reveal-btn" class="btn btn-primary">Lösung aufdecken</button>
+      </div>
+
+      <div id="tie-answer-card" class="q-answer-card" hidden>
+        <div class="q-answer-label">Lösung</div>
+        <p id="tie-answer-display" class="q-answer-text"></p>
+      </div>
+
+      <div class="tie-winners-section">
+        <span class="meta-label">Welche Gruppe gewinnt das Stechen?</span>
+        <div id="tie-winner-buttons" class="tie-winner-buttons"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 6. Podium / Winner Ceremony Dialog -->
+  <dialog id="podium-dialog" class="modal modal-lg podium-modal" closedby="any" aria-labelledby="podium-modal-title">
+    <div class="modal-header">
+      <h1 id="podium-modal-title" class="modal-title">Siegerehrung</h1>
+      <button type="button" class="btn btn-small btn-ghost" data-close-dialog="podium-dialog">Schließen</button>
+    </div>
+
+    <div class="modal-body podium-body">
+      <div id="podium-winner-hero" class="podium-winner-hero"></div>
+      <ol id="podium-ranking-list" class="podium-ranking-list"></ol>
+      <div class="podium-actions">
+        <button type="button" id="podium-replay-btn" class="btn btn-primary">Nochmal spielen (Punkte auf 0)</button>
+        <button type="button" id="podium-presets-btn" class="btn btn-ghost">Anderes Board wählen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

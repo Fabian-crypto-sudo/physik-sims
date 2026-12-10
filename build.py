@@ -700,6 +700,26 @@ def render_index_html(sims: list[dict[str, Any]], base_url: str) -> str:
       padding: 6px 14px;
       white-space: nowrap;
     }}
+    .header-meta {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }}
+    .tool-pill {{
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 6px 14px;
+      text-decoration: none;
+      white-space: nowrap;
+    }}
+    .tool-pill:hover {{
+      background: rgba(56, 189, 248, 0.22);
+    }}
     .toolbar {{
       display: grid;
       grid-template-columns: 1.8fr 1fr 1fr auto;
@@ -955,7 +975,11 @@ def render_index_html(sims: list[dict[str, Any]], base_url: str) -> str:
           ohne externe Abhängigkeiten, direkt anfassbar und als QR-Code verlinkbar.
         </p>
       </div>
-      <div class="stats" id="visible-count">{html.escape(count_text)}</div>
+      <div class="header-meta">
+        <a class="tool-pill" href="jeopardy/">Schuljeopardy</a>
+        <a class="tool-pill" href="plickers/">Offline-Plickers</a>
+        <div class="stats" id="visible-count">{html.escape(count_text)}</div>
+      </div>
     </header>
 
     <section class="toolbar" aria-label="Filter und Suche">
