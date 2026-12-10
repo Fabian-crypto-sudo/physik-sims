@@ -31,11 +31,12 @@ Die gesamte Anwendung besteht aus **lesbarem, unminifiziertem Vanilla-HTML/CSS/J
 | `index.html` | 294 | Semantische App-Oberfläche, iPadOS-PWA-Metadaten, Dialoge (*Auswertung*, *Fragen*, *Karten drucken*, *Demo / Test*), Druck-Container (`#print-root`). |
 | `styles.css` | 1126 | Responsives iPad-Layout (Hoch-/Querformat), System-Schriften (`-apple-system` etc., keine externen Fonts) und `@media print`-Regeln für A4/A5-Karten. |
 | `manifest.webmanifest` | 32 | PWA-Manifest (`start_url: "./"`, `scope: "./"`, `display: "standalone"`) für „Zum Home-Bildschirm“ unter iPadOS Safari. |
-| `sw.js` | 69 | Offline-Service-Worker (`CACHE_NAME = 'offline-plickers-v2'`): cached exakt 14 lokale App-Ressourcen (Cache-First), blockiert bzw. ignoriert Fremd-Origins (`url.origin !== self.location.origin`). |
-| `js/app.js` | 990 | UI-Steuerung, Protokoll-Check (`file://`-Warnung), Kamera-Lebenszyklus, Retina-Overlay, Web-Audio-Bestätigungston, Auswertungsdiagramm, Fragen-Planer und RAM-Löschfunktionen. |
+| `sw.js` | 70 | Offline-Service-Worker (`CACHE_NAME = 'offline-plickers-v3'`): cached exakt 15 lokale App-Ressourcen (Cache-First), blockiert bzw. ignoriert Fremd-Origins (`url.origin !== self.location.origin`). |
+| `js/app.js` | — | UI-Steuerung, Protokoll-Check (`file://`-Warnung), Kamera-Lebenszyklus, Retina-Overlay, Web-Audio-Bestätigungston, Auswertungsdiagramm, Fragen-Planer, anonymer Export und RAM-Löschfunktionen. |
 | `js/aruco-dict.js` | 134 | Kanonisches 4×4-ArUco-Wörterbuch (`MARKER_CODES`, IDs `1`–`32`), $O(1)$-Lookup-Tabelle (`DECODE_LUT`, 65.536 Einträge) inkl. 1-Bit-Fehlerkorrektur und SVG-Renderer (`markerToSvg`). |
 | `js/aruco-detector.js` | 929 | Reine JS-Bilderkennung (`ArucoDetector`) ausschließlich über vorallokierte `TypedArrays` im RAM (kein OpenCV, kein WASM-Download, keine Fremdbibliothek). |
 | `js/debouncer.js` | 297 | Zeitliche Stabilisierung (`ScanDebouncer`, 3 konsistente Frames) und rein flüchtige Sitzungs-/Fragenplanung (`SessionHistory`). |
+| `js/export-results.js` | — | Reines ES-Modul ohne DOM/Storage für den optionalen Nutzer-Export rein anonymer A/B/C/D-Summen, Prozente und Fragetitel als `.txt` oder `.csv` (UTF-8 BOM). |
 | `js/print-sheet.js` | 68 | Erzeugt im Browser die Druckseiten (16 A4-Seiten à 2 A5-Querkarten `#1`–`#32` oder Nachdruck einzelner Karten). |
 | `js/demo-scene.js` | 460 | Synthetischer projektiver Karten-Renderer für den kamerafreien Demo-Modus sowie den integrierten Selbsttest (`runSelfTestSuite`). |
 | `icons/*` | — | 4 rein lokale App-Icons (`icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`). |
@@ -65,7 +66,7 @@ Folgende Web-APIs und Mechanismen kommen in `plickers/` **garantiert nicht** vor
 
 1. **Keine Bild- oder Video-Export-APIs:** Kein `canvas.toDataURL()`, kein `canvas.toBlob()`, kein `MediaRecorder`, kein `ImageCapture.takePhoto()`, kein Download oder Upload von Kamerabildern.
 2. **Kein Mikrofonzugriff:** Der Kamera-Aufruf in `js/app.js` fordert explizit `audio: false` an.
-3. **Kein persistenter Client-Speicher:** Kein `localStorage`, kein `sessionStorage`, kein `IndexedDB`, kein `document.cookie`, keine Cache-Speicherung von Nutzerdaten (der Service Worker cached ausschließlich die statischen 14 App-Dateien).
+3. **Kein persistenter Client-Speicher:** Kein `localStorage`, kein `sessionStorage`, kein `IndexedDB`, kein `document.cookie`, keine Cache-Speicherung von Nutzerdaten (der Service Worker cached ausschließlich die statischen 15 App-Dateien). Ein optional per Klick ausgelöster Datei-Download (`.txt`/`.csv` via lokalem `Blob` bzw. iOS-Share-Sheet) übergibt ausschließlich anonyme Aggregatwerte (Fragetitel, A/B/C/D-Summen, Prozente) lokal an das Lehrergerät — ohne Kartennummern, Bilder oder Hintergrundspeicherung.
 4. **Keine Netzwerkkommunikation zur Laufzeit:** Kein `fetch()` an Drittserver, kein `XMLHttpRequest`, kein `WebSocket`, kein `navigator.sendBeacon()`, keine externen `<script>`-, `<link>`-, `<img>`- oder `<iframe>`-Tags.
 5. **Keine Biometrie / Personenanalyse:** Der Detektor sucht ausschließlich nach harten quadratischen Schwarz-Weiß-Konturen mit 6×6-ArUco-Rahmenstruktur (`ArucoDetector`). Es findet keinerlei Gesichts-, Körper-, Emotions- oder Stimmenanalyse statt.
 6. **Automatische Kamera-Deaktivierung:** Wechselt die Lehrkraft in eine andere App oder sperrt das iPad (`visibilitychange` / `document.hidden`), stoppt `stopActiveSource()` sofort alle Kamera-Tracks (`track.stop()`), leert das Overlay und setzt den Zustand auf `idle`.
@@ -91,7 +92,7 @@ Folgende Web-APIs und Mechanismen kommen in `plickers/` **garantiert nicht** vor
 
 ### 4.3 Datenminimierung & Privacy by Design (Art. 5 Abs. 1 lit. c, Art. 25 DSGVO)
 
-- **Speicherbegrenzung:** Mit einem Klick auf *Nächste Frage / Reset* werden alle Einzelantworten der 32 Karten verworfen (`debouncer.reset()`). Nach dem Speichern/Screenshotten lassen sich einzelne Ergebnisse direkt in der Auswertung oder alle erfassten Ergebnisse per 2-Tap-Bestätigung (*Ergebnisse löschen* bzw. *Alles zurücksetzen*) sofort aus dem Arbeitsspeicher entfernen. Beim Schließen oder Neuladen der App geht auch die gesamte RAM-Sitzung (`SessionHistory`) vollständig verloren.
+- **Speicherbegrenzung & freiwilliger Aggregat-Export:** Mit einem Klick auf *Nächste Frage / Reset* werden alle Einzelantworten der 32 Karten verworfen (`debouncer.reset()`). Über die Export-Schaltflächen (`.txt` / `.csv`) lassen sich die bis dahin gesammelten rein anonymen Aggregatzahlen (Fragetitel, A/B/C/D-Anzahlen, Prozente, Trefferquote — ausdrücklich ohne Kartennummern) optional lokal als Datei für die Lehrkraft sichern. Nach dem Export lassen sich einzelne Ergebnisse direkt in der Auswertung oder alle erfassten Ergebnisse per 2-Tap-Bestätigung (*Löschen* bzw. *Alles zurücksetzen*) sofort aus dem Arbeitsspeicher entfernen. Beim Schließen oder Neuladen der App geht die gesamte RAM-Sitzung (`SessionHistory`) vollständig verloren.
 - **Schutz vor versehentlicher Lokaldatei-Nutzung:** iPadOS Safari sperrt die Kamera-API bei `file://`-Dateien aus Sicherheitsgründen. Die App erkennt dies automatisch (`checkProtocolSafety()`) und informiert transparent über den HTTPS-Zwang, während Druck- und Demo-Funktionen weiterhin nutzbar bleiben.
 
 ### 4.4 Einmaliger statischer Abruf (GitHub Pages) vs. schuleigenes Self-Hosting
@@ -144,7 +145,7 @@ Die Einhaltung aller genannten Zusagen lässt sich in wenigen Minuten unabhängi
    Die Suite prüft neben der Erkennungsgenauigkeit (`128/128` IDs × Orientierungen, `8/8` Karten gleichzeitig im 1280×720-Bild inkl. 28 px Fernabstand, `0` Fehlalarme) automatisiert alle produktiven Dateien unter `plickers/` darauf, dass **kein** `localStorage`, **kein** `sessionStorage`, **kein** `document.cookie` und **keine** externen `http(s)://`-URLs existieren sowie dass `manifest.webmanifest` und `sw.js` vollständig konsistent sind.
 2. **Browser-Entwicklertools prüfen (Safari Web-Inspektor / Chrome DevTools):**
    - Tab **Netzwerk:** Nach dem ersten Laden und Aktivieren des Service Workers erscheinen beim Scannen, Auswerten und Zurücksetzen **0 Netzwerk-Anfragen**.
-   - Tab **Speicher / Application:** *Cookies*, *Local Storage*, *Session Storage* und *IndexedDB* bleiben durchgehend leer. Im *Cache Storage* liegt ausschließlich der statische App-Cache `offline-plickers-v2`.
+   - Tab **Speicher / Application:** *Cookies*, *Local Storage*, *Session Storage* und *IndexedDB* bleiben durchgehend leer. Im *Cache Storage* liegt ausschließlich der statische App-Cache `offline-plickers-v3`.
 3. **Flugmodus-Test auf dem Dienst-iPad:**
    - App einmal über HTTPS öffnen, warten bis oben **„Offline bereit“** steht (und optional *Zum Home-Bildschirm* hinzufügen), danach WLAN & Mobilfunk deaktivieren (Flugmodus). Die komplette App inklusive Kamera-Erkennung, Auswertung und Druck funktioniert unverändert weiter.
 

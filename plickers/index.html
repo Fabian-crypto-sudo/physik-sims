@@ -141,7 +141,11 @@
               <span>Sitzung (nur RAM)</span>
               <span class="session-hint">Antippen für Diagramm</span>
             </div>
-            <button type="button" id="clear-results-btn" class="btn btn-small btn-danger-ghost">Ergebnisse löschen</button>
+            <div class="session-header-actions">
+              <button type="button" id="export-txt-btn" class="btn btn-small btn-secondary" title="Anonyme Ergebnisse als Textdatei laden">↓ .txt</button>
+              <button type="button" id="export-csv-btn" class="btn btn-small btn-ghost" title="Anonyme Ergebnisse als CSV-Tabelle laden">↓ .csv</button>
+              <button type="button" id="clear-results-btn" class="btn btn-small btn-danger-ghost" aria-label="Alle Ergebnisse löschen">Löschen</button>
+            </div>
           </div>
           <div id="session-list" class="session-list"></div>
         </section>
@@ -180,6 +184,7 @@
       <div class="modal-footer modal-footer-split">
         <button type="button" id="eval-delete-btn" class="btn btn-danger-ghost">Ergebnis löschen</button>
         <div class="modal-footer-actions">
+          <button type="button" id="eval-export-btn" class="btn btn-ghost" title="Alle erfassten Ergebnisse als Textdatei laden">↓ Export</button>
           <button type="button" id="eval-continue-btn" class="btn btn-ghost">Weiter scannen</button>
           <button type="button" id="eval-next-btn" class="btn btn-primary">Speichern &amp; Nächste Frage</button>
         </div>
@@ -280,7 +285,11 @@
 
       <div id="session-questions-list" class="session-questions-list"></div>
 
-      <div class="modal-footer">
+      <div class="modal-footer modal-footer-split">
+        <div class="modal-footer-left">
+          <button type="button" id="session-export-txt-btn" class="btn btn-secondary" title="Anonyme Ergebnisse als Textdatei laden">↓ Ergebnisse (.txt)</button>
+          <button type="button" id="session-export-csv-btn" class="btn btn-ghost" title="Anonyme Ergebnisse als CSV-Tabelle laden">↓ CSV</button>
+        </div>
         <button type="button" class="btn btn-primary" data-close-dialog="session-dialog">Fertig</button>
       </div>
     </div>

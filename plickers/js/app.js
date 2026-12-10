@@ -1,6 +1,12 @@
 import { MARKER_COUNT } from './aruco-dict.js';
 import { ArucoDetector } from './aruco-detector.js';
 import { ANSWERS, ScanDebouncer, SessionHistory } from './debouncer.js';
+import {
+  buildExportFilename,
+  collectExportEntries,
+  formatResultsCsv,
+  formatResultsText,
+} from './export-results.js';
 import { populatePrintSheets, renderPrintCardHtml } from './print-sheet.js';
 import { createClassroomDemoScene, grayToRgba, makePrng, runSelfTestSuite } from './demo-scene.js';
 
@@ -42,6 +48,8 @@ const evalBtn = document.getElementById('eval-btn');
 const nextQuestionBtn = document.getElementById('next-question-btn');
 const sessionHistoryBox = document.getElementById('session-history-box');
 const sessionList = document.getElementById('session-list');
+const exportTxtBtn = document.getElementById('export-txt-btn');
+const exportCsvBtn = document.getElementById('export-csv-btn');
 const clearResultsBtn = document.getElementById('clear-results-btn');
 
 const evalDialog = document.getElementById('eval-dialog');
@@ -50,6 +58,7 @@ const evalSubtitle = document.getElementById('eval-subtitle');
 const hitRateBanner = document.getElementById('hit-rate-banner');
 const chartContainer = document.getElementById('chart-container');
 const evalDeleteBtn = document.getElementById('eval-delete-btn');
+const evalExportBtn = document.getElementById('eval-export-btn');
 const evalContinueBtn = document.getElementById('eval-continue-btn');
 const evalNextBtn = document.getElementById('eval-next-btn');
 
@@ -58,6 +67,8 @@ const addQuestionBtn = document.getElementById('add-question-btn');
 const fillFiveBtn = document.getElementById('fill-five-btn');
 const sessionResetAllBtn = document.getElementById('session-reset-all-btn');
 const sessionQuestionsList = document.getElementById('session-questions-list');
+const sessionExportTxtBtn = document.getElementById('session-export-txt-btn');
+const sessionExportCsvBtn = document.getElementById('session-export-csv-btn');
 
 const printDialog = document.getElementById('print-dialog');
 const printRangeSelect = document.getElementById('print-range-select');
@@ -233,6 +244,8 @@ function refreshScanUi(events = []) {
       isScanned ? `Karte ${id}: erfasst` : `Karte ${id}: nicht erfasst`
     );
   }
+
+  updateExportButtonsState();
 }
 
 // --- Retina Overlay Drawing (exact object-fit: cover projection) ---
@@ -556,6 +569,7 @@ function renderEvalChart() {
   evalNextBtn.hidden = Boolean(evalViewedHistoryEntry);
   evalDeleteBtn.hidden = !evalViewedHistoryEntry && source.total === 0;
   disarmTwoTap(evalDeleteBtn, 'Ergebnis löschen');
+  updateExportButtonsState();
 }
 
 function setEvalCorrectAnswer(ans) {
@@ -586,7 +600,7 @@ function renderSessionHistory() {
   const items = sessionHistory.getAll();
   sessionHistoryBox.hidden = items.length === 0;
   if (items.length === 0) {
-    disarmTwoTap(clearResultsBtn, 'Ergebnisse löschen');
+    disarmTwoTap(clearResultsBtn, 'Löschen');
   }
   sessionList.innerHTML = items
     .map((item) => {
@@ -595,6 +609,7 @@ function renderSessionHistory() {
       return `<button type="button" class="session-chip" data-history-index="${item.questionIndex}">F${item.number}${shortTitle}: ${item.total}×${quote}</button>`;
     })
     .join('');
+  updateExportButtonsState();
 }
 
 function renderSessionQuestions() {
@@ -644,6 +659,75 @@ function renderSessionQuestions() {
       `;
     })
     .join('');
+  updateExportButtonsState();
+}
+
+function getExportableEntries() {
+  return collectExportEntries(sessionHistory, debouncer.getStats(), evalCorrectAnswer);
+}
+
+function updateExportButtonsState() {
+  const hasAny = getExportableEntries().length > 0;
+  if (evalExportBtn) {
+    evalExportBtn.hidden = !hasAny;
+  }
+  if (sessionExportTxtBtn) {
+    sessionExportTxtBtn.disabled = !hasAny;
+  }
+  if (sessionExportCsvBtn) {
+    sessionExportCsvBtn.disabled = !hasAny;
+  }
+}
+
+function triggerBlobDownload(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function exportSessionResults(format = 'txt') {
+  const entries = getExportableEntries();
+  if (entries.length === 0) return;
+
+  const isCsv = format === 'csv';
+  const now = new Date();
+  const content = isCsv ? formatResultsCsv(entries, now) : formatResultsText(entries, now);
+  const mimeType = isCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+  const filename = buildExportFilename(format, now);
+
+  const isStandalone =
+    window.navigator.standalone === true ||
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches);
+
+  if (
+    isStandalone &&
+    typeof File === 'function' &&
+    typeof navigator.canShare === 'function' &&
+    typeof navigator.share === 'function'
+  ) {
+    try {
+      const file = new File([content], filename, { type: mimeType });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Offline-Plickers Ergebnisse',
+        });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  triggerBlobDownload(content, filename, mimeType);
 }
 
 function commitAndResetQuestion() {
@@ -771,7 +855,7 @@ evalDeleteBtn.addEventListener('click', () => {
 });
 
 clearResultsBtn.addEventListener('click', () => {
-  handleTwoTap(clearResultsBtn, 'Ergebnisse löschen', 'Wirklich löschen?', () => {
+  handleTwoTap(clearResultsBtn, 'Löschen', 'Wirklich löschen?', () => {
     sessionHistory.clearAllResults();
     debouncer.reset();
     evalCorrectAnswer = sessionHistory.getCurrentQuestion().correctAnswer;
@@ -784,9 +868,16 @@ clearResultsBtn.addEventListener('click', () => {
   });
 });
 
+exportTxtBtn.addEventListener('click', () => exportSessionResults('txt'));
+exportCsvBtn.addEventListener('click', () => exportSessionResults('csv'));
+evalExportBtn.addEventListener('click', () => exportSessionResults('txt'));
+sessionExportTxtBtn.addEventListener('click', () => exportSessionResults('txt'));
+sessionExportCsvBtn.addEventListener('click', () => exportSessionResults('csv'));
+
 function openSessionPlanner() {
   disarmTwoTap(sessionResetAllBtn, 'Alles zurücksetzen');
   renderSessionQuestions();
+  updateExportButtonsState();
   sessionDialog.showModal();
 }
 

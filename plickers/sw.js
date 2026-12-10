@@ -1,4 +1,4 @@
-const CACHE_NAME = 'offline-plickers-v2';
+const CACHE_NAME = 'offline-plickers-v3';
 
 const PRECACHE_URLS = [
   './',
@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   './js/aruco-dict.js',
   './js/aruco-detector.js',
   './js/debouncer.js',
+  './js/export-results.js',
   './js/print-sheet.js',
   './js/demo-scene.js',
   './icons/icon.svg',

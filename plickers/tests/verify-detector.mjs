@@ -14,6 +14,12 @@ import {
 import { ArucoDetector } from '../js/aruco-detector.js';
 import { ANSWERS, ScanDebouncer, SessionHistory } from '../js/debouncer.js';
 import { resolvePrintIds, renderPrintCardHtml } from '../js/print-sheet.js';
+import {
+  buildExportFilename,
+  collectExportEntries,
+  formatResultsCsv,
+  formatResultsText,
+} from '../js/export-results.js';
 import { createClassroomDemoScene, makePrng } from '../js/demo-scene.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -207,7 +213,40 @@ const detector = new ArucoDetector();
   assert.deepEqual(resolvePrintIds('single:14'), [14]);
   assert.ok(renderPrintCardHtml(14).includes('#14'));
 
-  console.log('✓ 4. Debouncer, SessionHistory & Print sheet generators verified');
+  // Anonymous aggregate export checks (counts, percentages, titles; zero card IDs)
+  const expHist = new SessionHistory();
+  expHist.updateQuestion(0, { title: 'Stoffe & Magnet', correctAnswer: 'C' });
+  expHist.record({ total: 20, counts: { A: 4, B: 2, C: 13, D: 1 } });
+  expHist.updateQuestion(1, { title: '=Unsicher; "Test"' });
+  const exportEntries = collectExportEntries(
+    expHist,
+    { total: 10, counts: { A: 2, B: 5, C: 2, D: 1 } },
+    'A'
+  );
+  assert.equal(exportEntries.length, 2);
+  assert.equal(exportEntries[0].number, 1);
+  assert.equal(exportEntries[0].title, 'Stoffe & Magnet');
+  assert.equal(exportEntries[0].percentages.C, 65);
+  assert.equal(exportEntries[0].hitPercent, 65);
+  assert.equal(exportEntries[1].number, 2);
+  assert.equal(exportEntries[1].percentages.B, 50);
+  assert.equal(exportEntries[1].hitPercent, 20);
+
+  const sampleDate = new Date(2026, 11, 10, 17, 5);
+  assert.equal(buildExportFilename('txt', sampleDate), 'plickers-ergebnisse-2026-12-10_17-05.txt');
+  assert.equal(buildExportFilename('csv', sampleDate), 'plickers-ergebnisse-2026-12-10_17-05.csv');
+
+  const txtOut = formatResultsText(exportEntries, sampleDate);
+  assert.ok(txtOut.includes('Frage 1 — Stoffe & Magnet'));
+  assert.ok(txtOut.includes('13× ( 65 %)'));
+  assert.ok(txtOut.includes('Trefferquote: 65 %, 13 von 20'));
+
+  const csvOut = formatResultsCsv(exportEntries, sampleDate);
+  assert.ok(csvOut.startsWith('\uFEFFDatum;Frage;Titel;'));
+  assert.ok(csvOut.includes(';Stoffe & Magnet;20;4;20;2;10;13;65;1;5;C;65\r\n'));
+  assert.ok(csvOut.includes('"\'=Unsicher; ""Test"""'));
+
+  console.log('✓ 4. Debouncer, SessionHistory, Export & Print sheet generators verified');
 }
 
 // 5. False-positive rejection on blank, noisy, and non-marker square scenes

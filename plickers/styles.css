@@ -493,6 +493,13 @@ code {
   gap: 1px;
 }
 
+.session-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .session-list {
   display: flex;
   gap: 6px;
@@ -613,6 +620,12 @@ dialog.modal::backdrop {
 .modal-footer-split {
   justify-content: space-between;
   align-items: center;
+}
+
+.modal-footer-left {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .modal-footer-actions {
