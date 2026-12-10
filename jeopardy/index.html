@@ -443,22 +443,35 @@
   <!-- 7. iPad Buzzer QR Dialog -->
   <dialog id="buzzer-qr-dialog" class="modal modal-md" closedby="any" aria-labelledby="buzzer-qr-title">
     <div class="modal-header">
-      <h1 id="buzzer-qr-title" class="modal-title">Schüler-iPads als Tisch-Buzzer</h1>
+      <h1 id="buzzer-qr-title" class="modal-title">Schüler-iPads als Buzzer</h1>
       <button type="button" class="btn btn-small btn-ghost" data-close-dialog="buzzer-qr-dialog">Schließen</button>
     </div>
     <div class="modal-body buzzer-qr-body">
-      <p class="help-text">
-        Jede Tischgruppe scannt den QR-Code mit der iPad-Kamera. Der Buzzer läuft lokal im Browser
-        (kein Schüler-Namen/Tracking, funktioniert auch bei getrenntem Lehrer- &amp; Schüler-WLAN mit eindeutigem Gruppen-Ton und Blitz-Anzeige).
-      </p>
-      <div id="buzzer-qr-team-pills" class="quick-presets"></div>
+      <div class="quick-presets" role="group" aria-label="Buzzer-Modus wählen">
+        <button type="button" id="buzzer-mode-buzzin-btn" class="btn btn-small btn-primary">buzzin.live (mit Sperre)</button>
+        <button type="button" id="buzzer-mode-local-btn" class="btn btn-small btn-ghost">Lokaler Tisch-Buzzer (Offline)</button>
+      </div>
+
+      <p id="buzzer-mode-desc" class="help-text"></p>
+
+      <div id="buzzin-url-box" class="field">
+        <label for="buzzin-custom-url">Optional: Kopierten Raum-Link von buzzin.live einfügen (sonst Startseite):</label>
+        <input type="url" id="buzzin-custom-url" placeholder="https://buzzin.live">
+      </div>
+
+      <div id="buzzer-qr-team-pills" class="quick-presets" hidden></div>
+
       <div class="buzzer-qr-card">
         <div id="buzzer-qr-svg" class="buzzer-qr-svg"></div>
         <div class="buzzer-qr-meta">
+          <div id="buzzer-team-names-box" class="buzzer-names-box">
+            <span class="meta-label">Bitte am iPad genau so benennen:</span>
+            <ul id="buzzer-team-names-hint" class="buzzer-names-list"></ul>
+          </div>
           <code id="buzzer-qr-url" class="buzzer-qr-url"></code>
           <div class="btn-row">
             <button type="button" id="copy-buzzer-url-btn" class="btn btn-small btn-primary">Link kopieren</button>
-            <a id="open-buzzer-tab-link" class="btn btn-small btn-ghost" href="./buzzer.html" target="_blank" rel="noopener">Im neuen Tab testen</a>
+            <a id="open-buzzer-tab-link" class="btn btn-small btn-ghost" href="https://buzzin.live" target="_blank" rel="noopener">Seite öffnen</a>
           </div>
         </div>
       </div>

@@ -161,7 +161,14 @@ const els = {
   // Buzzer QR dialog
   openBuzzerQrBtn: $('open-buzzer-qr-btn'),
   buzzerQrDialog: $('buzzer-qr-dialog'),
+  buzzerModeBuzzinBtn: $('buzzer-mode-buzzin-btn'),
+  buzzerModeLocalBtn: $('buzzer-mode-local-btn'),
+  buzzerModeDesc: $('buzzer-mode-desc'),
+  buzzinUrlBox: $('buzzin-url-box'),
+  buzzinCustomUrl: $('buzzin-custom-url'),
   buzzerQrTeamPills: $('buzzer-qr-team-pills'),
+  buzzerTeamNamesBox: $('buzzer-team-names-box'),
+  buzzerTeamNamesHint: $('buzzer-team-names-hint'),
   buzzerQrSvg: $('buzzer-qr-svg'),
   buzzerQrUrl: $('buzzer-qr-url'),
   copyBuzzerUrlBtn: $('copy-buzzer-url-btn'),
@@ -1100,9 +1107,23 @@ function openPresetsDialog() {
 // iPad Buzzer QR Dialog
 // ---------------------------------------------------------------------------
 
+let buzzerQrMode = 'buzzin'; // 'buzzin' | 'local'
 let selectedBuzzerTeamIdx = null; // null = generic buzzer.html
 
 function getBuzzerTargetUrl() {
+  if (buzzerQrMode === 'buzzin') {
+    const raw = els.buzzinCustomUrl.value.trim();
+    if (raw) {
+      try {
+        const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+        return parsed.href;
+      } catch {
+        return raw;
+      }
+    }
+    return 'https://buzzin.live';
+  }
+
   const base = new URL('./buzzer.html', window.location.href);
   if (selectedBuzzerTeamIdx !== null) {
     const team = state.teams[selectedBuzzerTeamIdx];
@@ -1115,25 +1136,56 @@ function getBuzzerTargetUrl() {
 }
 
 function renderBuzzerQrModal() {
-  els.buzzerQrTeamPills.replaceChildren();
+  const isBuzzin = buzzerQrMode === 'buzzin';
 
-  const makePill = (label, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    const isActive = selectedBuzzerTeamIdx === idx;
-    btn.className = `btn btn-small ${isActive ? 'btn-primary' : 'btn-ghost'}`;
-    btn.textContent = label;
-    btn.addEventListener('click', () => {
-      selectedBuzzerTeamIdx = idx;
-      renderBuzzerQrModal();
+  els.buzzerModeBuzzinBtn.className = `btn btn-small ${isBuzzin ? 'btn-primary' : 'btn-ghost'}`;
+  els.buzzerModeLocalBtn.className = `btn btn-small ${!isBuzzin ? 'btn-primary' : 'btn-ghost'}`;
+
+  els.buzzinUrlBox.hidden = !isBuzzin;
+  els.buzzerQrTeamPills.hidden = isBuzzin;
+  els.buzzerTeamNamesBox.hidden = !isBuzzin;
+
+  if (isBuzzin) {
+    els.buzzerModeDesc.textContent =
+      'SuS scannen den QR-Code mit der iPad-Kamera, geben deinen Spielcode von buzzin.live ein (oder du fügst den Raum-Link oben ein) und benennen sich exakt nach ihrer Tischgruppe. Das erste Buzzern sperrt automatisch alle anderen iPads.';
+    els.openBuzzerTabLink.textContent = 'buzzin.live öffnen';
+
+    els.buzzerTeamNamesHint.replaceChildren();
+    for (const team of state.teams) {
+      const li = document.createElement('li');
+      li.className = 'buzzer-name-chip';
+      li.style.setProperty('--team-color', team.color);
+      const dot = document.createElement('span');
+      dot.className = 'team-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const txt = document.createElement('span');
+      txt.textContent = team.name;
+      li.append(dot, txt);
+      els.buzzerTeamNamesHint.appendChild(li);
+    }
+  } else {
+    els.buzzerModeDesc.textContent =
+      'Funktioniert 100 % offline ohne fremden Server (jedes iPad blitzt auf und spielt einen eigenen Gruppenton).';
+    els.openBuzzerTabLink.textContent = 'Im neuen Tab testen';
+
+    els.buzzerQrTeamPills.replaceChildren();
+    const makePill = (label, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isActive = selectedBuzzerTeamIdx === idx;
+      btn.className = `btn btn-small ${isActive ? 'btn-primary' : 'btn-ghost'}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        selectedBuzzerTeamIdx = idx;
+        renderBuzzerQrModal();
+      });
+      return btn;
+    };
+    els.buzzerQrTeamPills.appendChild(makePill('Freie Gruppenwahl', null));
+    state.teams.forEach((team, idx) => {
+      els.buzzerQrTeamPills.appendChild(makePill(team.name, idx));
     });
-    return btn;
-  };
-
-  els.buzzerQrTeamPills.appendChild(makePill('Freie Gruppenwahl', null));
-  state.teams.forEach((team, idx) => {
-    els.buzzerQrTeamPills.appendChild(makePill(team.name, idx));
-  });
+  }
 
   const url = getBuzzerTargetUrl();
   els.buzzerQrUrl.textContent = url;
@@ -1141,7 +1193,7 @@ function renderBuzzerQrModal() {
   try {
     els.buzzerQrSvg.innerHTML = renderQrSvg(url, { sizePx: 200, quiet: 3 });
   } catch {
-    els.buzzerQrSvg.textContent = 'QR-Code für lange URL nicht verfügbar — bitte Link kopieren.';
+    els.buzzerQrSvg.textContent = 'QR-Code für diese URL nicht verfügbar — bitte Link kopieren.';
   }
 }
 
@@ -1497,6 +1549,16 @@ function wireEvents() {
     els.podiumDialog.close();
     openPresetsDialog();
   });
+
+  els.buzzerModeBuzzinBtn.addEventListener('click', () => {
+    buzzerQrMode = 'buzzin';
+    renderBuzzerQrModal();
+  });
+  els.buzzerModeLocalBtn.addEventListener('click', () => {
+    buzzerQrMode = 'local';
+    renderBuzzerQrModal();
+  });
+  els.buzzinCustomUrl.addEventListener('input', renderBuzzerQrModal);
 
   els.copyBuzzerUrlBtn.addEventListener('click', async () => {
     const url = getBuzzerTargetUrl();

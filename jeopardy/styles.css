@@ -806,6 +806,7 @@ dialog::backdrop {
 }
 
 .field input[type="text"],
+.field input[type="url"],
 .field input[type="number"],
 .field select,
 .field textarea,
@@ -1345,6 +1346,33 @@ dialog::backdrop {
   font-size: 0.78rem;
   color: var(--muted);
   word-break: break-all;
+}
+
+.buzzer-names-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.buzzer-names-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.buzzer-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--team-color, var(--border));
+  font-size: 0.84rem;
+  font-weight: 700;
 }
 
 /* Toast */
